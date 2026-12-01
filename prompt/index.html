@@ -97,11 +97,11 @@
                 <div class="flex-grow">
                     <label for="char-variation" class="text-sm font-bold text-slate-800 mb-2 whitespace-nowrap flex items-center">
                         <svg class="w-5 h-5 mr-1.5 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                        人物の固定方法（画像用）:
+                        人物・服装の固定方法（画像用）:
                     </label>
                     <select id="char-variation" onchange="changeCharacterVariation(this.value)" class="w-full text-sm border-slate-300 rounded-lg text-slate-700 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 p-2 bg-slate-50 border outline-none cursor-pointer">
-                        <option value="dynamic">毎回新しい顔を生成（※1つの動画内では固定） [デフォルト]</option>
-                        <option value="fixed">常に同じ顔を生成（シリーズ固定キャラクター）</option>
+                        <option value="dynamic">毎回新しい顔を生成（※1つの動画内では人物・服装を統一） [デフォルト]</option>
+                        <option value="fixed">常に同じ顔・服装を生成（シリーズ固定キャラクター）</option>
                     </select>
                 </div>
             </div>
@@ -1076,9 +1076,14 @@
                     ctx.drawImage(img, 0, 0, width, height);
                     
                     const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-                    localStorage.setItem(REF_IMAGE_STORAGE_KEY, dataUrl);
-                    displayReferenceImage(dataUrl);
-                    showToast("ベース画像を保存しました");
+                    try {
+                        localStorage.setItem(REF_IMAGE_STORAGE_KEY, dataUrl);
+                        displayReferenceImage(dataUrl);
+                        showToast("ベース画像を保存しました");
+                    } catch (err) {
+                        console.error('画像の保存に失敗しました', err);
+                        showToast("画像の保存に失敗しました（容量上限等）");
+                    }
                 }
                 img.src = e.target.result;
             }
@@ -1093,23 +1098,25 @@
             preview.src = dataUrl;
             preview.classList.remove('hidden');
             placeholder.classList.add('hidden');
-            clearBtn.classList.remove('hidden');
+            if (clearBtn) clearBtn.classList.remove('hidden');
         }
 
         function clearReferenceImage() {
             localStorage.removeItem(REF_IMAGE_STORAGE_KEY);
             const preview = document.getElementById('image-preview');
             const placeholder = document.getElementById('image-preview-placeholder');
+            const clearBtn = document.getElementById('btn-clear-image');
             
             preview.src = '';
             preview.classList.add('hidden');
             placeholder.classList.remove('hidden');
+            if (clearBtn) clearBtn.classList.add('hidden');
             
             const fileInput = document.getElementById('image-upload');
             if(fileInput) fileInput.value = '';
         }
         
-        function resetExtensionSettings() {
+        function resetExtensionSettings(silent = false) {
             currentCustomSuffix = '';
             const suffixInput = document.getElementById('custom-suffix');
             if (suffixInput) suffixInput.value = '';
@@ -1117,19 +1124,19 @@
             
             clearReferenceImage();
             
-            clearActiveSet();
-            renderDefaultPrompts();
-            renderContent();
-            
-            showToast("拡張設定をリセットしました");
+            if (!silent) {
+                clearActiveSet();
+                renderDefaultPrompts();
+                renderContent();
+                showToast("拡張設定をリセットしました");
+            }
         }
 
         function applyCharacterProfile(content, type) {
-            if (currentCharProfile === 'default') {
-                return content;
-            }
-
             if (type === 'audio' || type === 'script') {
+                if (currentCharProfile === 'default') {
+                    return content;
+                }
                 const audioProfiles = {
                     patternA: "30代男性の進行役と、50代のベテラン男性専門家による対話を想定した、王道で落ち着いたビジネススタイルのトーン・話し方にすること。",
                     patternB: "30代女性の進行役と、40代男性の専門家による対話を想定した、親しみやすく温かいトーン・話し方にすること。",
@@ -1139,12 +1146,18 @@
                     patternF: "40代の安定感のある男性キャスターと、30代の女性アナリストによる対話を想定した、モダンで専門的なトーン・話し方にすること。"
                 };
                 if (audioProfiles[currentCharProfile]) {
-                    return content + `\n5. キャスティング（声・台本のイメージ）: ${audioProfiles[currentCharProfile]}`;
+                    // 音声概要はルールが3項目までなので「4.」、動画台本は4項目までなので「5.」で連番にする
+                    const nextNum = type === 'audio' ? 4 : 5;
+                    return content + `\n${nextNum}. キャスティング（声・台本のイメージ）: ${audioProfiles[currentCharProfile]}`;
                 }
                 return content;
             }
 
             if (type === 'image') {
+                const dynamicSuffix = " Maintain strict visual consistency from the very beginning to the end of the video: both characters must keep the exact same facial features, hairstyles, and the exact same clothing and outfits (identical colors, styles, and details) across every single scene without ever changing clothes, with fresh, unique Japanese faces generated for this episode.";
+                const fixedSuffix = " Use the exact same consistent recurring characters with identical facial features, hairstyles, and the exact same clothing and outfits (identical colors, styles, and details) from the very beginning to the end of the video and across the entire series, never changing their clothes between scenes.";
+                const suffix = currentCharVariation === 'fixed' ? fixedSuffix : dynamicSuffix;
+
                 let targetSeason = currentCharSeason;
                 if (targetSeason === 'auto') {
                     const month = new Date().getMonth() + 1;
@@ -1154,28 +1167,101 @@
                     else targetSeason = 'winter';
                 }
 
-                const clothingStyles = {
-                    formal: {
-                        spring: { L: "wearing a formal light-colored spring blazer and neat innerwear", R: "wearing a formal light grey spring business suit" },
-                        summer: { L: "wearing a formal short-sleeve cool-biz dress shirt with no tie", R: "wearing a formal light short-sleeve business shirt with no tie" },
-                        autumn: { L: "wearing a formal warm autumn-colored (brown or burgundy) blazer", R: "wearing a formal dark earth-tone business suit" },
-                        winter: { L: "wearing a formal thick winter wool suit jacket", R: "wearing a formal heavy charcoal winter business suit" },
-                        none:   { L: "wearing a standard formal business suit or blazer", R: "wearing a professional formal suit" }
+                // 性別ごとに自然な服装を割り当て、シーン間で服がブレないよう具体的な単一の服装イメージを指定
+                const clothingByGender = {
+                    male: {
+                        formal: {
+                            spring: "wearing a formal light grey spring business suit and light blue tie",
+                            summer: "wearing a formal light short-sleeve cool-biz dress shirt with no tie",
+                            autumn: "wearing a formal dark earth-tone autumn business suit",
+                            winter: "wearing a formal heavy charcoal winter wool business suit",
+                            none:   "wearing a professional formal navy business suit"
+                        },
+                        casual: {
+                            spring: "wearing a casual crisp light blue cotton shirt under a light grey spring knit sweater",
+                            summer: "wearing a casual relaxed navy short-sleeve linen shirt",
+                            autumn: "wearing a casual relaxed olive-brown autumn overshirt over a white inner shirt",
+                            winter: "wearing a casual thick charcoal winter wool cardigan over a neat collared shirt",
+                            none:   "wearing a relaxed smart-casual knit sweater over a collared shirt"
+                        },
+                        random: {
+                            spring: "wearing a single randomly chosen spring outfit for men (either a spring suit or neat casual wear, kept completely identical across all scenes)",
+                            summer: "wearing a single randomly chosen summer outfit for men (either a cool-biz shirt or casual summer attire, kept completely identical across all scenes)",
+                            autumn: "wearing a single randomly chosen autumn outfit for men (either an earth-tone formal suit or casual autumn wear, kept completely identical across all scenes)",
+                            winter: "wearing a single randomly chosen winter outfit for men (either a heavy winter wool suit or warm casual knitwear, kept completely identical across all scenes)",
+                            none:   "wearing a single randomly chosen outfit for men (either business formal or smart casual, kept completely identical across all scenes)"
+                        }
                     },
-                    casual: {
-                        spring: { L: "wearing casual spring attire such as a light cardigan over a neat blouse or shirt", R: "wearing casual spring attire such as a crisp cotton shirt and light knit sweater" },
-                        summer: { L: "wearing casual summer attire such as a breezy short-sleeve blouse or polo shirt", R: "wearing casual summer attire such as a relaxed linen shirt or smart polo shirt" },
-                        autumn: { L: "wearing casual autumn attire such as a cozy knit sweater in warm earth tones", R: "wearing casual autumn attire such as a relaxed overshirt or corduroy jacket" },
-                        winter: { L: "wearing casual winter attire such as a warm turtleneck knit sweater", R: "wearing casual winter attire such as a comfortable thick wool cardigan over a casual shirt" },
-                        none:   { L: "wearing neat casual everyday attire", R: "wearing relaxed smart-casual attire" }
+                    female: {
+                        formal: {
+                            spring: "wearing a formal light beige spring blazer over a neat white blouse",
+                            summer: "wearing a formal light-colored short-sleeve cool-biz summer blouse",
+                            autumn: "wearing a formal warm brown autumn blazer over a neat inner top",
+                            winter: "wearing a formal thick navy winter wool suit jacket",
+                            none:   "wearing a standard formal navy business blazer over a white blouse"
+                        },
+                        casual: {
+                            spring: "wearing a casual light beige spring cardigan over a neat white blouse",
+                            summer: "wearing a casual breezy light-colored short-sleeve summer blouse",
+                            autumn: "wearing a casual cozy warm beige autumn knit sweater",
+                            winter: "wearing a casual warm cream-colored winter turtleneck knit sweater",
+                            none:   "wearing a neat smart-casual cardigan over a blouse"
+                        },
+                        random: {
+                            spring: "wearing a single randomly chosen spring outfit for women (either a business blazer or neat casual wear, kept completely identical across all scenes)",
+                            summer: "wearing a single randomly chosen summer outfit for women (either cool-biz formal or breezy casual attire, kept completely identical across all scenes)",
+                            autumn: "wearing a single randomly chosen autumn outfit for women (either an autumn blazer or cozy casual knitwear, kept completely identical across all scenes)",
+                            winter: "wearing a single randomly chosen winter outfit for women (either a formal winter wool jacket or warm casual knitwear, kept completely identical across all scenes)",
+                            none:   "wearing a single randomly chosen outfit for women (either business formal or smart casual, kept completely identical across all scenes)"
+                        }
                     },
-                    random: {
-                        spring: { L: "wearing a randomly styled spring outfit (varying between business formal and neat casual spring wear)", R: "wearing a randomly styled spring outfit (varying between a spring suit and relaxed casual wear)" },
-                        summer: { L: "wearing a randomly styled summer outfit (varying between cool-biz formal and breezy casual summer wear)", R: "wearing a randomly styled summer outfit (varying between a light summer business shirt and casual summer attire)" },
-                        autumn: { L: "wearing a randomly styled autumn outfit (varying between an autumn blazer/suit and cozy casual autumn knitwear)", R: "wearing a randomly styled autumn outfit (varying between an earth-tone formal suit and casual autumn wear)" },
-                        winter: { L: "wearing a randomly styled winter outfit (varying between a heavy winter business suit and warm casual winter knitwear)", R: "wearing a randomly styled winter outfit (varying between a formal winter wool jacket and comfortable casual winter attire)" },
-                        none:   { L: "wearing a randomly styled outfit (varying between business formal and smart casual)", R: "wearing a randomly styled outfit (varying between a formal suit and relaxed casual attire)" }
+                    neutral: {
+                        formal: {
+                            spring: "Both are wearing formal spring business attire (light-colored blazers and suits).",
+                            summer: "Both are wearing formal summer cool-biz business attire (light short-sleeve shirts and blouses with no tie).",
+                            autumn: "Both are wearing formal autumn business attire (warm earth-tone blazers and suits).",
+                            winter: "Both are wearing formal winter business attire (thick wool suit jackets and winter suits).",
+                            none:   "Both are wearing standard formal business attire."
+                        },
+                        casual: {
+                            spring: "Both are wearing neat casual spring outfits (light cardigans, crisp cotton shirts, and spring knitwear).",
+                            summer: "Both are wearing relaxed casual summer outfits (breezy short-sleeve linen shirts and summer blouses).",
+                            autumn: "Both are wearing cozy casual autumn outfits (warm knit sweaters and relaxed autumn overshirts).",
+                            winter: "Both are wearing warm casual winter outfits (thick wool cardigans and turtleneck knit sweaters).",
+                            none:   "Both are wearing neat smart-casual everyday outfits."
+                        },
+                        random: {
+                            spring: "Both are wearing a single randomly chosen spring outfit (either business formal or neat casual, kept completely identical across all scenes).",
+                            summer: "Both are wearing a single randomly chosen summer outfit (either cool-biz formal or breezy casual, kept completely identical across all scenes).",
+                            autumn: "Both are wearing a single randomly chosen autumn outfit (either autumn business wear or cozy casual knitwear, kept completely identical across all scenes).",
+                            winter: "Both are wearing a single randomly chosen winter outfit (either heavy winter business suits or warm casual knitwear, kept completely identical across all scenes).",
+                            none:   "Both are wearing a single randomly chosen outfit (either business formal or smart casual, kept completely identical across all scenes)."
+                        }
                     }
+                };
+
+                const bottomAreaRegex = /Keep the bottom area of the image clean and unobtrusive\./g;
+
+                // 人物設定が「指定なし（デフォルト）」の場合も、季節・服装スタイル・服装統一・下部余白を反映する
+                if (currentCharProfile === 'default') {
+                    const neutralStyleGroup = clothingByGender.neutral[currentCharStyle] || clothingByGender.neutral.formal;
+                    const neutralClothingText = neutralStyleGroup[targetSeason] || neutralStyleGroup.none;
+                    let processedDefault = content.replace(bottomAreaRegex, "Ensure the desk and lower part of the frame are fully visible to leave space for subtitles.");
+                    processedDefault += ` ${neutralClothingText}${suffix}`;
+                    if (currentCustomSuffix.trim() !== '') {
+                        processedDefault += ` ${currentCustomSuffix.trim()}`;
+                    }
+                    return processedDefault;
+                }
+
+                // 各パターンの左右の性別定義（L: 左側の進行役, R: 右側の専門家）
+                const patternGenders = {
+                    patternA: { L: 'male',   R: 'male' },
+                    patternB: { L: 'female', R: 'male' },
+                    patternC: { L: 'male',   R: 'female' },
+                    patternD: { L: 'female', R: 'male' },
+                    patternE: { L: 'female', R: 'male' },
+                    patternF: { L: 'male',   R: 'female' }
                 };
 
                 const defaultClothing = {
@@ -1187,12 +1273,18 @@
                     patternF: { L: "wearing a dark navy suit and a striped blue tie", R: "wearing a stylish beige blazer and a silk blouse" }
                 };
 
-                const styleGroup = clothingStyles[currentCharStyle] || clothingStyles.formal;
-                let clothesL = (targetSeason === 'none' && currentCharStyle === 'formal') ? defaultClothing[currentCharProfile]?.L : styleGroup[targetSeason]?.L;
-                let clothesR = (targetSeason === 'none' && currentCharStyle === 'formal') ? defaultClothing[currentCharProfile]?.R : styleGroup[targetSeason]?.R;
+                const genders = patternGenders[currentCharProfile] || { L: 'male', R: 'male' };
+                const styleKey = clothingByGender.male[currentCharStyle] ? currentCharStyle : 'formal';
 
-                if (!clothesL) clothesL = styleGroup['none'].L;
-                if (!clothesR) clothesR = styleGroup['none'].R;
+                let clothesL = (targetSeason === 'none' && styleKey === 'formal')
+                    ? defaultClothing[currentCharProfile]?.L
+                    : clothingByGender[genders.L][styleKey][targetSeason];
+                let clothesR = (targetSeason === 'none' && styleKey === 'formal')
+                    ? defaultClothing[currentCharProfile]?.R
+                    : clothingByGender[genders.R][styleKey][targetSeason];
+
+                if (!clothesL) clothesL = clothingByGender[genders.L][styleKey].none;
+                if (!clothesR) clothesR = clothingByGender[genders.R][styleKey].none;
 
                 const profiles = {
                     patternA: `Japanese male host in his 30s (${clothesL}) standing on the left and a veteran Japanese male expert in his 50s (${clothesR}) standing on the right, both with gentle, warm, and approachable facial expressions, engaging in a formal discussion.`,
@@ -1203,11 +1295,6 @@
                     patternF: `reliable Japanese male news caster in his 40s (${clothesL}) standing on the left and a modern Japanese female analyst in her 30s (${clothesR}) standing on the right, both with gentle, warm, and approachable facial expressions, engaging in a formal discussion.`
                 };
 
-                const dynamicSuffix = " Maintain consistent character appearances throughout the video, with fresh, unique Japanese faces generated for this episode.";
-                const fixedSuffix = " Use the exact same consistent recurring characters with identical facial features, hairstyles, and appearances across the entire series.";
-
-                const suffix = currentCharVariation === 'fixed' ? fixedSuffix : dynamicSuffix;
-
                 const defaultCharRegex = /a (live-action )?host and an expert with gentle, warm, and approachable facial expressions, (?:¥)?standing on the left and right respectively, engaging in a formal (?:policy )?discussion\./gi;
                 
                 let processedContent = content.replace(defaultCharRegex, (match, p1) => {
@@ -1217,7 +1304,6 @@
                 });
                 
                 // 余白を開ける指示に変更
-                const bottomAreaRegex = /Keep the bottom area of the image clean and unobtrusive\./g;
                 processedContent = processedContent.replace(bottomAreaRegex, "Ensure the desk and lower part of the frame are fully visible to leave space for subtitles.");
 
                 if (currentCustomSuffix.trim() !== '') {
@@ -1262,11 +1348,16 @@
                     <div class="flex justify-between items-start mb-2">
                         <span class="font-bold text-xs bg-white bg-opacity-60 px-2 py-1 rounded shadow-sm">${t.label}</span>
                     </div>
-                    <div class="font-bold text-sm mb-2 leading-tight truncate" title="${item.title}">${item.title}</div>
+                    <div class="font-bold text-sm mb-2 leading-tight truncate"></div>
                     <div class="relative bg-white bg-opacity-70 rounded border border-white flex-grow">
-                        <pre class="p-3 text-[10px] sm:text-xs font-mono whitespace-pre-wrap overflow-y-auto h-24 leading-relaxed">${appliedContent}</pre>
+                        <pre class="p-3 text-[10px] sm:text-xs font-mono whitespace-pre-wrap overflow-y-auto h-24 leading-relaxed"></pre>
                     </div>
                 `;
+                // HTMLエスケープ漏れを防ぐため textContent で安全に挿入
+                const titleDiv = card.querySelector('.truncate');
+                titleDiv.textContent = item.title;
+                titleDiv.title = item.title;
+                card.querySelector('pre').textContent = appliedContent;
 
                 const btnWrapper = document.createElement('div');
                 btnWrapper.className = "absolute top-3 right-3";
@@ -1370,7 +1461,7 @@
             const styleSelect = document.getElementById('char-style');
             if (styleSelect) styleSelect.value = 'formal';
 
-            resetExtensionSettings();
+            resetExtensionSettings(true);
 
             customSets = [];
             activeCustomSetId = null;
@@ -1494,8 +1585,39 @@
             });
         }
 
+        // iframe環境やHTTP環境でも確実にコピーできる共通ヘルパー
+        function safeCopyToClipboard(text) {
+            return new Promise((resolve, reject) => {
+                if (navigator.clipboard && window.isSecureContext) {
+                    navigator.clipboard.writeText(text).then(resolve).catch(() => {
+                        fallbackCopyText(text) ? resolve() : reject(new Error('Copy failed'));
+                    });
+                } else {
+                    fallbackCopyText(text) ? resolve() : reject(new Error('Copy failed'));
+                }
+            });
+        }
+
+        function fallbackCopyText(text) {
+            try {
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                textArea.style.position = 'fixed';
+                textArea.style.top = '-9999px';
+                textArea.style.left = '-9999px';
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                const successful = document.execCommand('copy');
+                document.body.removeChild(textArea);
+                return successful;
+            } catch (err) {
+                return false;
+            }
+        }
+
         function copyText(text, btnElement) {
-            navigator.clipboard.writeText(text).then(() => {
+            safeCopyToClipboard(text).then(() => {
                 // 連続クリック対策：元のHTMLが保存されていなければ保存
                 if (!btnElement.dataset.originalHtml) {
                     btnElement.dataset.originalHtml = btnElement.innerHTML;
@@ -1570,7 +1692,8 @@
                 
                 const titleSpan = document.createElement('span');
                 if (isActive) {
-                    titleSpan.innerHTML = `<svg class="w-4 h-4 inline-block mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>${set.name}`;
+                    titleSpan.innerHTML = `<svg class="w-4 h-4 inline-block mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>`;
+                    titleSpan.appendChild(document.createTextNode(set.name));
                 } else {
                     titleSpan.textContent = set.name;
                 }
@@ -1978,7 +2101,7 @@ ${colorInstruction}
 
         // --- 共通コピーヘルパー ---
         function copyTextToClipboardWithBtn(text, btnElement, successMsg) {
-            navigator.clipboard.writeText(text).then(() => {
+            safeCopyToClipboard(text).then(() => {
                 // 連続クリック対策
                 if (!btnElement.dataset.originalHtml) {
                     btnElement.dataset.originalHtml = btnElement.innerHTML;
