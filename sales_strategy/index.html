@@ -550,6 +550,8 @@ body.auth-locked #rifj-signout{display:none}
     <div class="mini-note">企業マスタA列が○の企業は「旧縁あり」が自動でONになります。旧縁がある場合は国会議員の政策秘書経験を含めてご案内します。</div>
   </div>
   <div><label>第1営業先部署</label><input id="dept"></div>
+  <div><label>所属団体（名簿記載）</label><textarea id="associationVerified" readonly placeholder="企業を選択すると表示します"></textarea></div>
+  <div><label>所属団体（主要会員例・未照合）</label><textarea id="associationExamples" readonly placeholder="未照合の候補がある場合に表示"></textarea><div class="mini-note">出典：2026年12月2日作成の団体別会員企業一覧。名簿記載は現在の加盟保証ではなく、主要会員例は未照合です。</div></div>
   <div><label>キーパーソン</label><input id="person"></div>
   <div><label>役職・所管</label><input id="role"></div>
   <div><label>電話で確認した担当者名</label><input id="contactPerson" placeholder="例：政策渉外部 ○○様"></div>
@@ -903,6 +905,7 @@ body.auth-locked #rifj-signout{display:none}
 </div>
 
 
+<script src="./membership_data.js?v=20261202"></script>
 <script type="text/plain" id="rifj-inline-sales-app">
 
 const $ = id => document.getElementById(id);
@@ -1120,6 +1123,25 @@ let noteSaveTimer = null;
 function esc(s){ return (s??"").toString().trim(); }
 function honorific(s){ return s ? s.replace(/様$/,"")+"様" : "御社"; }
 function companyByName(name){ return COMPANY_DATA.find(c=>c.company===name) || null; }
+// 団体名簿から抽出した所属候補。取引・利用状況に関する会員情報とは別のデータ。
+function normalizeAssociationCompanyName(name){
+  return (name||"").normalize("NFKC").replace(/\(株\)|（株）|㈱/g,"株式会社")
+    .replace(/\s+/g,"").replace(/^(株式会社|有限会社|合同会社)/,"")
+    .replace(/(株式会社|有限会社|合同会社)$/,"").toLowerCase();
+}
+const ASSOCIATION_LOOKUP = new Map();
+(Array.isArray(window.RIFJ_ASSOCIATION_MEMBERSHIPS) ? window.RIFJ_ASSOCIATION_MEMBERSHIPS : []).forEach(x=>{
+  const key=normalizeAssociationCompanyName(x.name);
+  if(key && !ASSOCIATION_LOOKUP.has(key)) ASSOCIATION_LOOKUP.set(key,x);
+});
+function getAssociationMembership(name){
+  return ASSOCIATION_LOOKUP.get(normalizeAssociationCompanyName(name)) || null;
+}
+function updateAssociationDisplay(companyName){
+  const x=getAssociationMembership(companyName);
+  if($("associationVerified")) $("associationVerified").value=x ? (x.verified||"名簿掲載なし") : "元名簿に収録なし（所属していないことを意味しません）";
+  if($("associationExamples")) $("associationExamples").value=x ? (x.examples||"該当する未照合例なし") : "要調査";
+}
 function companyTags(c){
   if(!c) return [];
   if(Array.isArray(c.search_tags) && c.search_tags.length) return c.search_tags;
@@ -2013,6 +2035,7 @@ function applyCompany(){
     }
   }
   $("dept").value=c.dept1||"";
+  updateAssociationDisplay(c.company);
   $("person").value=c.person||"";
   $("role").value=c.role||"";
   $("theme").value=c.sales_theme||"";
@@ -2030,7 +2053,7 @@ function applyIndustry(){
   if(current && !companyHasTag(current,selectedIndustry)){
     $("companyInput").value="";
     $("companyCustom").value="";
-    ["dept","person","role","theme","trigger","demo"].forEach(id=>$(id).value="");
+    ["dept","person","role","theme","trigger","demo","associationVerified","associationExamples"].forEach(id=>$(id).value="");
     $("contactDisplay").value="";
     $("contactTypeDisplay").value="";
     $("routeDisplay").value="";
@@ -2118,6 +2141,8 @@ function contactResearchSummary(c){
 営業優先ランク：${c.priorityRank}
 代表電話／公開窓口：${c.contact||"未登録・要確認"}
 担当部署／推奨営業先：${dept}
+所属団体（名簿記載）：${getAssociationMembership(c.company)?.verified || "元名簿に掲載なし・要調査"}
+所属団体（主要会員例・未照合）：${getAssociationMembership(c.company)?.examples || "該当する例示なし"}
 公開担当者・役職：${person}
 連絡先確認：${c.contactLevel||"要確認"}${checked}
 公式再確認：${c.contactRecheckStatus||"未実施"}${c.contactRecheckDate ? `（${c.contactRecheckDate}）` : ""}`;
@@ -2125,6 +2150,7 @@ function contactResearchSummary(c){
 
 function generate(){
   const c=ctx();
+  updateAssociationDisplay(c.company);
   const isUserStage = $("stage").value==="利用者";
   const tr=c.trigger||"直近の政府会議・予算・制度動向";
   const cp=c.contactPerson ? c.contactPerson+" " : "ご担当者様";
