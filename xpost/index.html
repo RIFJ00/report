@@ -1,5 +1,5 @@
 <!-- Chosen Palette: Slate Blue & Warm Gray -->
-<!-- Application Structure Plan: Single-page React application for Prime Minister X posts viewer. Strictly fixed header and search control panel with date range filter (start and end date), with an independent inner scrolling container starting from the post count display bar down to the list, pagination, and footer. Date format normalizer guarantees 100% accurate date filtering and dynamically derives the latest data update date from all registered posts in Firestore. Persistent items per page setting in localStorage. Dynamic date styling (Today: Red Bold, Yesterday: Red, 2 Days Ago: Light Red). Category dropdown sorted alphabetically (A-Z). Default multi-level sorting orders by Date (newest first), then Category, then Title. -->
+<!-- Application Structure Plan: Single-page React application for Prime Minister X posts viewer. Strictly fixed header and search control panel with date range filter (start and end date), with an independent inner scrolling container starting from the post count display bar down to the list, pagination, and footer. Date format normalizer guarantees 100% accurate date filtering and dynamically derives the latest data update date from all registered posts in Firestore. Persistent items per page setting in localStorage. Dynamic date styling (Today: Red Bold, Yesterday: Red, 2 Days Ago: Light Red). Category dropdown sorted alphabetically (A-Z). Default multi-level sorting orders by Date (newest first), then Category, then Title, with an additional dedicated Title sort option at the end of the sort selector. -->
 <!-- Visualization & Content Choices: Dynamic card view grid, date range pickers (Start Date & End Date), pagination with selectable items per page (15/30/100, default 30), sticky search/filter panel, status badges, X tweet embed modal, access timestamps, dynamic date highlight. NO SVG graphics used. NO Mermaid JS used. -->
 <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
 <!DOCTYPE html>
@@ -8,18 +8,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>首相官邸Xビューワー</title>
-  
-  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  
-  <!-- React & ReactDOM -->
   <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
-  
-  <!-- Babel -->
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-
-  <!-- Firebaseの設定 -->
   <script>
     const __firebase_config = JSON.stringify({
       apiKey: "AIzaSyA7dp6nU6M6YkqaR4cZQfvQ3bRgtZeY1CY",
@@ -31,8 +23,6 @@
       measurementId: "G-3V0YP0Z3QS"
     });
   </script>
-
-  <!-- Firebase SDK のモジュールインポート -->
   <script type="importmap">
     {
       "imports": {
@@ -45,14 +35,12 @@
 <body class="bg-gray-50 h-screen overflow-hidden">
   <div id="root" class="h-full"></div>
 
-  <!-- アプリケーションのコード -->
   <script type="text/babel" data-type="module">
     import { initializeApp } from 'firebase/app';
     import { getFirestore, doc, onSnapshot, collection } from 'firebase/firestore';
 
     const { useState, useEffect } = React;
 
-    // Firebase 初期化
     let app, db;
     try {
       const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
@@ -67,7 +55,6 @@
       return url.includes('twitter.com') || url.includes('x.com');
     };
 
-    // 日時文字列から表示用日付（YYYY/MM/DD）のみを抽出するヘルパー
     const formatDateOnly = (dateStr) => {
       if (!dateStr) return '未設定';
       if (typeof dateStr === 'object' && dateStr.seconds) {
@@ -87,7 +74,6 @@
       return String(dateStr).split(' ')[0] || String(dateStr);
     };
 
-    // 日付文字列を比較基準フォーマット（YYYY-MM-DD）に変換する関数
     const normalizeDate = (dateStr) => {
       if (!dateStr) return '';
       if (typeof dateStr === 'object' && dateStr.seconds) {
@@ -107,14 +93,12 @@
       return '';
     };
 
-    // 評価文字列から★の数をカウントするヘルパー
     const getStarCount = (evalStr) => {
       if (!evalStr) return 0;
       const matches = evalStr.match(/★/g);
       return matches ? matches.length : 0;
     };
 
-    // 当日・前日・前々日によって日付テキストのスタイルを決定するヘルパー
     const getDateStyle = (dateStr) => {
       if (!dateStr) return 'text-gray-500 font-medium';
       
@@ -135,14 +119,14 @@
       const twoDaysAgoStr = formatYMD(twoDaysAgo);
 
       if (normalizedStr === todayStr) {
-        return 'text-red-600 font-bold'; // 当日：赤太字
+        return 'text-red-600 font-bold';
       } else if (normalizedStr === yesterdayStr) {
-        return 'text-red-600 font-normal'; // 前日：赤字
+        return 'text-red-600 font-normal';
       } else if (normalizedStr === twoDaysAgoStr) {
-        return 'text-red-400 font-normal'; // 前々日：赤薄字
+        return 'text-red-400 font-normal';
       }
       
-      return 'text-gray-500 font-medium'; // その他
+      return 'text-gray-500 font-medium';
     };
 
     function PrimeMinisterXViewer() {
@@ -155,7 +139,6 @@
       const [selectedCategory, setSelectedCategory] = useState('すべて');
       const [selectedEvaluation, setSelectedEvaluation] = useState('すべて');
       
-      // 日付の範囲検索（開始日・終了日）
       const [startDate, setStartDate] = useState('');
       const [endDate, setEndDate] = useState('');
       
@@ -164,33 +147,28 @@
       
       const [currentPage, setCurrentPage] = useState(1);
       
-      // 表示件数状態（デフォルト30件、localStorage保存対応）
       const [itemsPerPage, setItemsPerPage] = useState(() => {
         const saved = localStorage.getItem('pm_x_viewer_items_per_page');
         return saved ? parseInt(saved, 10) : 30;
       });
 
-      // 表示件数変更ハンドラ
       const handleItemsPerPageChange = (num) => {
         setItemsPerPage(num);
         localStorage.setItem('pm_x_viewer_items_per_page', num.toString());
         setCurrentPage(1);
       };
 
-      // アクセス日時の設定（リアルタイム）
       useEffect(() => {
         const now = new Date();
         const formattedDate = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
         setAccessTime(formattedDate);
       }, []);
 
-      // 区分の順位を A からの順（昇順）にソートしてプルダウンに反映
       const categories = [
         'すべて',
         ...Array.from(new Set(posts.map(p => p.category).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'ja'))
       ];
 
-      // 評価のプルダウン（★の多い順）
       const evaluations = [
         'すべて',
         ...Array.from(new Set(posts.map(p => p.evaluation).filter(Boolean))).sort((a, b) => getStarCount(b) - getStarCount(a))
@@ -201,7 +179,6 @@
           const matchCategory = selectedCategory === 'すべて' || post.category === selectedCategory;
           const matchEvaluation = selectedEvaluation === 'すべて' || post.evaluation === selectedEvaluation;
           
-          // 日付の範囲検索ロジック
           const postDateNormalized = normalizeDate(post.date);
           let matchDate = true;
           if (startDate && postDateNormalized) {
@@ -232,16 +209,13 @@
           const normDateB = normalizeDate(b.date);
 
           if (sortOrder === 'date-desc') {
-            // 1. 日付最新が上（降順）
             if (normDateB !== normDateA) {
               return normDateB.localeCompare(normDateA);
             }
-            // 2. 区分順（昇順）
             const catCmp = (a.category || '').localeCompare(b.category || '', 'ja');
             if (catCmp !== 0) {
               return catCmp;
             }
-            // 3. タイトル順（昇順）
             return (a.title || '').localeCompare(b.title || '', 'ja');
           } else if (sortOrder === 'date-asc') {
             if (normDateA !== normDateB) {
@@ -265,6 +239,10 @@
             const catCmp = (a.category || '').localeCompare(b.category || '', 'ja');
             if (catCmp !== 0) return catCmp;
             return (a.title || '').localeCompare(b.title || '', 'ja');
+          } else if (sortOrder === 'title-asc') {
+            const titleCmp = (a.title || '').localeCompare(b.title || '', 'ja');
+            if (titleCmp !== 0) return titleCmp;
+            return normDateB.localeCompare(normDateA);
           }
           return 0;
         });
@@ -278,7 +256,6 @@
       const endIndex = startIndex + itemsPerPage;
       const currentPosts = processedPosts.slice(startIndex, endIndex);
 
-      // Twitter 埋め込み用スクリプト読み込み
       useEffect(() => {
         const script = document.createElement("script");
         script.src = "https://platform.twitter.com/widgets.js";
@@ -297,7 +274,6 @@
         }
       }, [selectedPost]);
 
-      // Firestore リアルタイム取得 & データ全体の最新日を自動算出
       useEffect(() => {
         if (!db) return;
 
@@ -310,7 +286,6 @@
             });
             setPosts(fetchedPosts);
 
-            // 登録されているデータの中で最も新しい日付を取得
             let latestDateCandidate = '';
             fetchedPosts.forEach(post => {
               const candidateDate = post.date || post.createdAt || post.updatedAt || '';
@@ -330,7 +305,6 @@
             console.error("Firestore取得エラー:", error);
           });
 
-          // 最終更新メタ情報の取得（メタ情報がさらに新しい場合は優先比較）
           const metaRef = doc(db, 'x_posts_meta', 'info');
           const unsubscribeMeta = onSnapshot(metaRef, (docSnap) => {
             if (docSnap.exists() && docSnap.data().lastUpdated) {
@@ -365,9 +339,7 @@
         <div className="h-screen w-full bg-gray-50 text-gray-800 font-sans flex flex-col overflow-hidden p-2 sm:p-4 md:p-6">
           <div className="max-w-5xl mx-auto bg-white rounded-xl shadow-md overflow-hidden w-full flex flex-col h-full border border-gray-200">
             
-            {/* 上部固定エリア（ヘッダー ＋ 検索・フィルターバー） - スクロールしない */}
             <div className="flex-shrink-0 z-30 bg-white border-b border-gray-200">
-              {/* ヘッダー */}
               <header className="bg-blue-900 text-white p-5 md:p-6 border-b border-blue-800 flex flex-col md:flex-row md:items-end justify-between gap-4">
                 <div>
                   <h1 className="text-2xl md:text-3xl font-bold flex items-center">
@@ -382,7 +354,6 @@
                   </p>
                 </div>
 
-                {/* 右下に下揃えで配置 - 登録データの最新日を自動反映 */}
                 <div className="flex-shrink-0 flex flex-col items-start md:items-end justify-end gap-2 text-xs md:self-end">
                   <span className="text-blue-200/90 font-medium bg-blue-800/60 px-3 py-1.5 rounded-md border border-blue-700/50">
                     データ更新日: {formatDateOnly(lastUpdatedTime)}
@@ -390,7 +361,6 @@
                 </div>
               </header>
 
-              {/* 検索・フィルターエリア */}
               <div className="bg-gray-50 p-4 flex flex-wrap items-end gap-3 shadow-sm">
                 <div className="flex-1 min-w-[160px]">
                   <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wider">語句で検索</label>
@@ -403,7 +373,6 @@
                   />
                 </div>
                 
-                {/* 開始日選択 */}
                 <div className="w-full sm:w-auto">
                   <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wider">開始日</label>
                   <input 
@@ -414,7 +383,6 @@
                   />
                 </div>
 
-                {/* 終了日選択 */}
                 <div className="w-full sm:w-auto">
                   <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wider">終了日</label>
                   <input 
@@ -436,6 +404,7 @@
                     <option value="date-asc">古い日時順</option>
                     <option value="category-asc">区分順 (A〜Z)</option>
                     <option value="evaluation-desc">評価順 (★多)</option>
+                    <option value="title-asc">タイトル順</option>
                   </select>
                 </div>
 
@@ -465,7 +434,6 @@
                    </select>
                 </div>
 
-                {/* 表示件数選択機能 */}
                 <div className="w-full sm:w-auto">
                    <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wider">表示件数</label>
                    <select 
@@ -490,10 +458,8 @@
               </div>
             </div>
 
-            {/* 独立スクロールエリア */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-gray-50/50">
               
-              {/* カウントバー */}
               <div className="flex justify-between items-center px-1 py-2 mb-4 border-b border-gray-200 bg-white/80 backdrop-blur-sm p-3 rounded-lg shadow-sm">
                 <div className="text-sm text-gray-700 font-medium">
                   全 <span className="text-gray-900 font-bold text-base">{processedPosts.length}</span> 件
@@ -504,7 +470,6 @@
                 </div>
               </div>
               
-              {/* 投稿リスト */}
               {currentPosts.length > 0 ? (
                 <div className="grid gap-4 sm:gap-6">
                   {currentPosts.map(post => (
@@ -515,7 +480,6 @@
                     >
                       <div className="flex-shrink-0 flex md:flex-col items-center md:items-start gap-3 md:w-48">
                          <div className="flex flex-col">
-                            {/* 日付表示：当日(赤太字) / 前日(赤字) / 前々日(赤薄字) / その他(標準) */}
                             <div className={`text-sm flex items-center ${getDateStyle(post.date)}`}>
                                📅 {formatDateOnly(post.date)}
                             </div>
@@ -561,7 +525,6 @@
                 </div>
               )}
 
-              {/* ページネーション */}
               {totalPages > 1 && (
                 <div className="flex items-center justify-between border-t border-gray-200 bg-white px-4 py-3 sm:px-6 mt-6 rounded-lg shadow-sm">
                   <div className="flex flex-1 justify-between sm:hidden">
@@ -611,7 +574,6 @@
                 </div>
               )}
 
-              {/* フッター */}
               <footer className="mt-8 text-center text-xs text-gray-500 border-t border-gray-200 pt-6 pb-6 w-full max-w-5xl mx-auto">
                 <p className="font-bold text-gray-800 text-base md:text-lg mb-1">一般社団法人日本みらい研</p>
                 <p className="text-gray-500 text-xs">アクセス日時: {accessTime || '---'}</p>
@@ -619,7 +581,6 @@
             </div>
           </div>
 
-          {/* 詳細モーダル */}
           {selectedPost && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-60 transition-opacity">
               <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
@@ -706,56 +667,5 @@
     const root = ReactDOM.createRoot(document.getElementById('root'));
     root.render(<PrimeMinisterXViewer />);
   </script>
-
-  <!-- ↓↓↓ Firebase トラッキングコード開始 ↓↓↓ -->
-<script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-  import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-  import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-
-  const firebaseConfig = {
-    apiKey: "AIzaSyBCab1xgIJreW-f44r6CqR6PVNcENXR2io",
-    authDomain: "access-log-a2cf5.firebaseapp.com",
-    projectId: "access-log-a2cf5",
-    storageBucket: "access-log-a2cf5.firebasestorage.app",
-    messagingSenderId: "274810287422",
-    appId: "1:274810287422:web:7b382816c7e4e12d54686f"
-  };
-
-  const app = initializeApp(firebaseConfig, 'loggerApp');
-  const db = getFirestore(app);
-  const auth = getAuth(app);
-  const targetAppId = 'my-website'; 
-
-  // ★変更点: IPアドレスを取得するAPIを呼び出してから、データを送信します
-  fetch('https://api.ipify.org?format=json')
-    .then(response => response.json())
-    .then(data => {
-      const logData = {
-        timestamp: new Date().toISOString(),
-        url: window.location.href,
-        host: window.location.hostname,
-        path: window.location.pathname,
-        referrer: document.referrer,
-        userAgent: navigator.userAgent,
-        ip: data.ip, // ★取得したIPアドレスを追加
-        status: 200, 
-        method: 'GET',
-        id: Math.random().toString(36).substr(2, 9)
-      };
-
-      signInAnonymously(auth).then((userCredential) => {
-        const logsRef = collection(db, 'artifacts', targetAppId, 'public', 'data', 'access_logs');
-        addDoc(logsRef, logData)
-          .then(() => console.log("アクセスログ送信完了"))
-          .catch((e) => console.error("ログ送信エラー", e));
-      }).catch((error) => {
-        console.error("認証エラー", error);
-      });
-    })
-    .catch(error => console.error('IPアドレスの取得に失敗しました', error));
-</script>
-<!-- ↑↑↑ Firebase トラッキングコード終了 ↑↑↑ -->
-  
 </body>
 </html>
