@@ -77,6 +77,27 @@ footer{padding:20px;text-align:center;color:#78889a;font-size:12px}
 .progress-table td{padding:7px 8px;border-bottom:1px solid #e9edf1;vertical-align:top}
 .progress-table tr.incomplete30 td{background:#fff0f0}.progress-table tr.incomplete14 td{background:#fff9e6}
 .progress-table tr.applied td{background:#f3fbef}.progress-table tr.rejected td{color:#666}
+
+/* 営業進捗一覧：企業全データの確認・編集 */
+.progress-company-link{border:0;background:transparent;padding:0;color:#15568f;text-align:left;text-decoration:underline;cursor:pointer;font:inherit;font-weight:700}
+.progress-company-link:hover,.progress-company-link:focus-visible{color:#073b68}
+#progressCompanyModal[hidden]{display:none!important}
+#progressCompanyModal{position:fixed;inset:0;z-index:10020;background:rgba(13,31,51,.65);display:flex;align-items:center;justify-content:center;padding:16px}
+.progress-detail-dialog{width:min(1100px,100%);max-height:94vh;overflow:auto;background:#fff;border-radius:12px;box-shadow:0 12px 45px #091e3266;padding:20px}
+.progress-detail-heading{display:flex;gap:12px;align-items:start;justify-content:space-between;position:sticky;top:-20px;background:#fff;z-index:2;padding:8px 0}
+.progress-detail-heading h2{margin:0;font-size:21px}
+.progress-detail-section{margin-top:16px;border-top:1px solid #d5dde7;padding-top:12px}
+.progress-detail-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
+.progress-detail-field{min-width:0;display:flex;flex-direction:column;gap:4px}
+.progress-detail-field label{font-size:12px;font-weight:700;color:#34465a;overflow-wrap:anywhere}
+.progress-detail-field input,.progress-detail-field textarea{width:100%;box-sizing:border-box;font-size:13px}
+.progress-detail-field textarea{min-height:74px;resize:vertical}
+.progress-detail-field input[readonly],.progress-detail-field textarea[readonly]{background:#f3f5f8;color:#465568}
+.progress-detail-field.wide{grid-column:1/-1}
+.progress-detail-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+#progressCompanyMessage{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;margin-top:10px}
+@media(max-width:650px){.progress-detail-fields{grid-template-columns:1fr}.progress-detail-dialog{padding:12px}.progress-detail-heading{top:-12px}}
+
 @media(max-width:980px){.progress-date-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:620px){.progress-date-grid{grid-template-columns:1fr}}
 
@@ -893,6 +914,34 @@ body.auth-locked #rifj-signout{display:none}
 
 </div>
 <footer>一般社団法人日本みらい研｜政策リサーチ 営業支援</footer>
+
+<div id="progressCompanyModal" hidden role="presentation">
+  <div class="progress-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="progressCompanyTitle" tabindex="-1">
+    <div class="progress-detail-heading">
+      <div><h2 id="progressCompanyTitle">企業情報</h2><p class="help" id="progressCompanyPermission"></p></div>
+      <button type="button" class="secondary" id="progressCompanyClose" aria-label="閉じる">閉じる</button>
+    </div>
+    <section class="progress-detail-section">
+      <h3>営業進捗</h3>
+      <div id="progressCompanyProgressFields" class="progress-detail-fields"></div>
+    </section>
+    <section class="progress-detail-section">
+      <h3>企業マスタ（登録済みの全項目）</h3>
+      <p class="help">企業名は識別キーのため変更できません。その他の企業マスタ項目は管理者のみ修正できます。</p>
+      <div id="progressCompanyMasterFields" class="progress-detail-fields"></div>
+    </section>
+    <section class="progress-detail-section">
+      <h3>所属団体（参照情報）</h3>
+      <div id="progressCompanyAssociationFields" class="progress-detail-fields"></div>
+    </section>
+    <div class="progress-detail-actions">
+      <button type="button" id="progressCompanySaveProgress">営業進捗を保存</button>
+      <button type="button" id="progressCompanySaveMaster">企業マスタを保存（管理者）</button>
+      <button type="button" class="secondary" id="progressCompanyCancel">閉じる</button>
+    </div>
+    <div id="progressCompanyMessage" role="status" aria-live="polite"></div>
+  </div>
+</div>
 <div id="talkZoomModal" class="talk-modal" hidden role="presentation">
   <div class="talk-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="talkZoomTitle">
     <div class="talk-modal-header">
@@ -1232,6 +1281,7 @@ function init(){
   $("saveProgressBtn").addEventListener("click", saveProgressFromForm);
   $("clearProgressBtn").addEventListener("click", clearCurrentProgress);
   document.querySelectorAll(".stamp-today").forEach(btn=>btn.addEventListener("click",()=>stampToday(btn.dataset.field)));
+  setupProgressCompanyModal();
   $("progressViewFilter").addEventListener("change", renderProgressList);
   $("progressSearch").addEventListener("input", renderProgressList);
   $("refreshProgressBtn").addEventListener("click", renderProgressList);
@@ -1553,7 +1603,7 @@ function renderProgressList(){
     const cls=r.auto.incomplete==="未了（1ヶ月）"?"incomplete30":r.auto.incomplete==="未了（2週間）"?"incomplete14":r.progress.applied_date?"applied":r.progress.rejected_date?"rejected":"";
     return `<tr class="${cls}">
       <td title="${xmlEscape(r.rank)}">${xmlEscape(r.rank)}</td>
-      <td title="${xmlEscape(r.company)}">${xmlEscape(r.company)}</td>
+      <td title="${xmlEscape(r.company)}"><button type="button" class="progress-company-link" data-company="${xmlEscape(r.company)}" title="全データを表示・編集">${xmlEscape(r.company)}</button></td>
       <td title="${xmlEscape(r.industry)}">${xmlEscape(r.industry)}</td>
       <td title="${xmlEscape(r.usage)}">${xmlEscape(r.usage)}</td>
       <td>${r.progress.approach_date||""}</td><td>${r.progress.reply_date||""}</td><td>${r.progress.meeting_date||""}</td>
@@ -1563,6 +1613,150 @@ function renderProgressList(){
     </tr>`;
   }).join("");
 }
+
+const PROGRESS_DETAIL_PROGRESS_FIELDS=[
+  ["approach_date","初回アプローチ日","date"],["reply_date","最終返信日","date"],
+  ["meeting_date","オンライン会議日","date"],["applied_date","申込完了日","date"],
+  ["rejected_date","拒否日","date"],["note","営業メモ・履歴","textarea"]
+];
+const PROGRESS_DETAIL_LABELS={
+ company:"企業名",priority_score:"営業優先スコア",priority_rank:"営業優先ランク",
+ sales_group:"利用状況",sales_allowed:"営業可否",industry:"主業種・戦略分野",
+ search_tags:"検索用分野タグ",secondary:"副テーマ",dept1:"第1営業先部署",
+ dept2:"第2営業先部署",person:"公開キーパーソン",role:"公開役職・接点",
+ contact:"代表電話・公開窓口",contact_type:"連絡先種別",contact_level:"連絡先確認",
+ contact_department_verified:"確認済み担当部署・推奨営業先",official_url:"企業公式URL",
+ contact_url:"連絡先・根拠URL",route:"推奨初回接触ルート",
+ contact_checked_date:"連絡先調査日",contact_recheck_date:"公式再確認日",
+ contact_recheck_status:"公式再確認状況",contact_recheck_source:"公式再確認情報源",
+ sales_theme:"最初に刺すテーマ",policy_trigger:"直近政策トリガー",
+ demo:"15分デモ内容",company_description:"企業説明",company_research:"企業調査",
+ company_research_source:"企業調査情報源",priority_reason:"優先ランク理由",
+ listing_status:"上場・企業区分",ticker:"証券コード",plan_history:"過去プラン・履歴",
+ legacy_connection:"旧縁あり",legacy_connection_source:"旧縁判定元",
+ membership_state:"会員名簿判定",membership_start_date:"利用開始日",
+ membership_priority_plan:"優先表示プラン",membership_current_plan:"現在のプラン",
+ membership_plan_history:"会員名簿プラン履歴",updated_at:"最終更新時刻",
+ updated_by:"最終更新者"
+};
+let progressDetailCompany="",progressDetailReturnFocus=null,progressDetailIsSaving=false;
+function progressDetailField(parent,key,label,value,editable,type="text",section="master"){
+  const wrap=document.createElement("div");wrap.className="progress-detail-field";
+  const id="pcd-"+section+"-"+key.replace(/[^a-zA-Z0-9_-]/g,"_");
+  const lab=document.createElement("label");lab.htmlFor=id;lab.textContent=label+"（"+key+"）";
+  wrap.appendChild(lab);
+  let el;
+  if(type==="boolean"){
+    el=document.createElement("input");el.type="checkbox";el.checked=!!value;el.disabled=!editable;
+  }else if(type==="textarea"||type==="json"){
+    el=document.createElement("textarea");el.rows=type==="json"?4:3;el.value=type==="json"?JSON.stringify(value,null,2):String(value??"");el.readOnly=!editable;wrap.classList.add("wide");
+  }else{
+    el=document.createElement("input");el.type=type==="date"?"date":"text";el.value=String(value??"");el.readOnly=!editable;
+  }
+  el.id=id;el.dataset.key=key;el.dataset.section=section;el.dataset.valueType=type;
+  if(type==="json" && editable){el.placeholder="JSON形式で入力してください";}
+  wrap.appendChild(el);parent.appendChild(wrap);
+}
+function closeProgressCompanyModal(force=false){
+  const modal=$("progressCompanyModal");if(!modal||modal.hidden)return;
+  if(progressDetailIsSaving&&!force)return;
+  modal.hidden=true;progressDetailCompany="";
+  if(progressDetailReturnFocus?.isConnected)progressDetailReturnFocus.focus();
+}
+function openProgressCompanyModal(company){
+  const data=companyByName(company);if(!data)return;
+  const modal=$("progressCompanyModal");
+  progressDetailReturnFocus=document.activeElement;
+  progressDetailCompany=company;
+  const canEditMaster=window.progressCompanyAdminAllowed===true&&typeof window.saveProgressCompanyMaster==="function";
+  $("progressCompanyTitle").textContent=company+"｜企業データ・営業進捗";
+  $("progressCompanyPermission").textContent=canEditMaster
+    ?"営業進捗と企業マスタを編集できます。変更はそれぞれの保存ボタンで確定します。"
+    :"営業進捗は編集できます。企業マスタの変更には管理者権限が必要です。";
+  $("progressCompanyMessage").textContent="";
+  const pf=$("progressCompanyProgressFields"),mf=$("progressCompanyMasterFields"),af=$("progressCompanyAssociationFields");
+  pf.replaceChildren();mf.replaceChildren();af.replaceChildren();
+  const p=getProgress(company);
+  PROGRESS_DETAIL_PROGRESS_FIELDS.forEach(([key,label,type])=>progressDetailField(pf,key,label,p[key]||"",true,type,"progress"));
+  Object.keys(p).filter(k=>!PROGRESS_DETAIL_PROGRESS_FIELDS.some(x=>x[0]===k)).sort().forEach(key=>{
+    const v=p[key],type=Array.isArray(v)||(v&&typeof v==="object")?"json":typeof v==="boolean"?"boolean":typeof v==="string"&&v.length>110?"textarea":"text";
+    progressDetailField(pf,key,PROGRESS_DETAIL_LABELS[key]||key,v,false,type,"progress");
+  });
+  Object.keys(data).sort((a,b)=>((PROGRESS_DETAIL_LABELS[a]||a).localeCompare(PROGRESS_DETAIL_LABELS[b]||b,"ja"))).forEach(key=>{
+    const v=data[key],type=Array.isArray(v)||(v&&typeof v==="object")?"json":typeof v==="boolean"?"boolean":typeof v==="string"&&(v.length>110||v.includes("\n"))?"textarea":"text";
+    progressDetailField(mf,key,PROGRESS_DETAIL_LABELS[key]||key,v,canEditMaster&&key!=="company",type,"master");
+  });
+  const assoc=getAssociationMembership(company);
+  progressDetailField(af,"verified","名簿記載の所属団体",assoc?.verified||"未確認",false,"textarea","association");
+  progressDetailField(af,"examples","主要会員例（未照合）",assoc?.examples||"該当記載なし",false,"textarea","association");
+  $("progressCompanySaveMaster").disabled=!canEditMaster;
+  $("progressCompanySaveProgress").disabled=!window.salesCloud;
+  modal.hidden=false;modal.querySelector(".progress-detail-dialog").focus();
+}
+async function saveProgressCompanyFromModal(section){
+  if(progressDetailIsSaving||!progressDetailCompany)return;
+  const name=progressDetailCompany,message=$("progressCompanyMessage");
+  const company=companyByName(name);
+  if(!company){message.textContent="企業データが見つかりません。";return;}
+  progressDetailIsSaving=true;
+  $("progressCompanySaveProgress").disabled=true;
+  $("progressCompanySaveMaster").disabled=true;
+  message.textContent="保存中...";
+  try{
+    if(section==="progress"){
+      if(!window.salesCloud)throw Error("Firebaseに接続されていません。");
+      const changes={};
+      PROGRESS_DETAIL_PROGRESS_FIELDS.forEach(([key])=>{changes[key]=$("pcd-progress-"+key).value;});
+      if(changes.applied_date&&changes.rejected_date)throw Error("申込日と拒否日は同時に設定できません。");
+      const record={...getProgress(name),...changes,updated_at:new Date().toISOString()};
+      await window.salesCloud.save(name,record);
+      PROGRESS_CACHE[name]=record;
+      renderProgressList();
+      message.textContent="営業進捗を保存しました。";
+    }else if(section==="master"){
+      if(window.progressCompanyAdminAllowed!==true||typeof window.saveProgressCompanyMaster!=="function")throw Error("企業マスタの管理者権限がありません。");
+      const changes={};
+      for(const el of $("progressCompanyMasterFields").querySelectorAll("[data-key]")){
+        const key=el.dataset.key;
+        if(key==="company"||el.readOnly||el.disabled)continue;
+        let value=el.dataset.valueType==="boolean"?el.checked:el.value;
+        if(el.dataset.valueType==="json"){
+          try{value=JSON.parse(value);}catch{throw Error((PROGRESS_DETAIL_LABELS[key]||key)+"のJSON形式が不正です。");}
+        }else if(typeof company[key]==="number"){
+          if(value==="")throw Error((PROGRESS_DETAIL_LABELS[key]||key)+"は数値を入力してください。");
+          value=Number(value);
+          if(!Number.isFinite(value))throw Error((PROGRESS_DETAIL_LABELS[key]||key)+"は正しい数値を入力してください。");
+        }
+        if(JSON.stringify(value)!==JSON.stringify(company[key]))changes[key]=value;
+      }
+      if(!Object.keys(changes).length){message.textContent="企業マスタに変更はありません。";return;}
+      await window.saveProgressCompanyMaster(name,changes);
+      message.textContent="企業マスタの変更を保存しました。Firebaseの同期で画面に反映されます。";
+    }
+  }catch(e){message.textContent="保存できませんでした："+e.message;}
+  finally{
+    progressDetailIsSaving=false;
+    $("progressCompanySaveProgress").disabled=!window.salesCloud;
+    $("progressCompanySaveMaster").disabled=window.progressCompanyAdminAllowed!==true;
+  }
+}
+function setupProgressCompanyModal(){
+  $("progressTableBody").addEventListener("click",event=>{
+    const btn=event.target.closest(".progress-company-link");
+    if(btn&&$("progressTableBody").contains(btn))openProgressCompanyModal(btn.dataset.company);
+  });
+  $("progressCompanyClose").addEventListener("click",()=>closeProgressCompanyModal());
+  $("progressCompanyCancel").addEventListener("click",()=>closeProgressCompanyModal());
+  $("progressCompanyModal").addEventListener("click",e=>{
+    if(e.target===$("progressCompanyModal"))closeProgressCompanyModal();
+  });
+  document.addEventListener("keydown",e=>{
+    if(e.key==="Escape"&&!$("progressCompanyModal").hidden)closeProgressCompanyModal();
+  });
+  $("progressCompanySaveProgress").addEventListener("click",()=>saveProgressCompanyFromModal("progress"));
+  $("progressCompanySaveMaster").addEventListener("click",()=>saveProgressCompanyFromModal("master"));
+}
+
 function progressCsvRows(rows){
   const header=["優先ランク","企業名","主業種・戦略分野","利用状況","公開連絡先","初回アプローチ日","最終返信日","オンライン会議日","申込完了日","拒否日","営業メモ・履歴","営業進捗","未了判定","経過日数"];
   const vals=rows.map(r=>[r.rank,r.company,r.industry,r.usage,r.contact,r.progress.approach_date,r.progress.reply_date,r.progress.meeting_date,r.progress.applied_date,r.progress.rejected_date,r.progress.note||"",r.auto.status,r.auto.incomplete,r.auto.elapsed]);
@@ -2887,6 +3081,20 @@ window.setupCompanyAdmin=function(config){
    if(candidates.length!==1)throw Error("企業の登録先が重複または不明です。");
    return doc(db,"companies",candidates[0].id);
  }
+
+ window.progressCompanyAdminAllowed=allowed;
+ window.saveProgressCompanyMaster=allowed ? async(name,patch)=>{
+   if(!name || !patch || typeof patch!=="object" || Array.isArray(patch))throw Error("更新対象が不正です。");
+   if(Object.prototype.hasOwnProperty.call(patch,"company"))throw Error("企業名は変更できません。");
+   if(Object.keys(patch).some(k=>["progress","auto_progress","updated_by","updated_at"].includes(k)))throw Error("進捗データは企業マスタとして保存できません。");
+   const ref=await refForCompany(name);
+   await runTransaction(db,async tx=>{
+     const snap=await tx.get(ref);
+     if(!snap.exists()||snap.data().company!==name)throw Error("対象企業が見つかりません。");
+     if(Object.keys(patch).some(k=>!Object.prototype.hasOwnProperty.call(snap.data(),k)))throw Error("登録済みでない項目の追加はできません。");
+     tx.set(ref,{...snap.data(),...patch,company:name});
+   });
+ } : null;
  async function register(row,skipDupCheck=false){
    const ref=doc(db,"companies",docID(row.company));
    await runTransaction(db,async tx=>{
