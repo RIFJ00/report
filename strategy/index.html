@@ -1196,7 +1196,8 @@ service cloud.firestore {
                                 if (user) {
                                     authUser = user;
                                     unsubscribe();
-                                    resolve(user);
+                                    // トークンがFirestoreに確実に反映されるよう少し待機
+                                    setTimeout(() => resolve(user), 300);
                                 }
                             });
                             signInAnonymously(auth).catch(reject);
@@ -1205,9 +1206,8 @@ service cloud.firestore {
                         return getFirestore(app);
                     } catch (error) {
                         console.error("Firebase初期化エラー:", error);
-                        if (error.code && error.code.includes('auth')) {
-                            alert("Firebaseの認証エラーです。\nFirebaseコンソールで匿名認証(Anonymous)が有効になっているか、または承認済みドメインに現在のURLが追加されているか確認してください。");
-                        }
+                        const errBanner = document.getElementById('firestore-permission-error');
+                        if (errBanner) errBanner.classList.remove('hidden');
                         dbInstancePromise = null;
                         throw error;
                     }
