@@ -116,7 +116,7 @@
                     <div class="flex items-center">
                         <svg class="w-5 h-5 mr-2 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
                         🚀 拡張設定（Midjourney等の連携・リファレンス画像）
-                        <button onclick="event.preventDefault(); openExtensionGuideModal();" class="ml-2 text-slate-400 hover:text-indigo-500 transition-colors focus:outline-none" title="拡張設定の使い方">
+                        <button type="button" onclick="event.preventDefault(); event.stopPropagation(); openExtensionGuideModal();" class="ml-2 text-slate-400 hover:text-indigo-500 transition-colors focus:outline-none" title="拡張設定の使い方">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                         </button>
                     </div>
@@ -401,7 +401,7 @@
                             【確実】スレッド（返信）投稿での運用
                         </strong>
                         Xの仕様上、複数のURLを1つの投稿に入れると動画の画像が正しく表示されません。<br>
-                        そのため、<span class="font-bold underline">①本投稿に「YouTubeのURL」のみ</span>を入れ、その直後に<span class="font-bold underline">②返信として「資料URL」</span>を繋げる運用にすることで、常にYouTubeの大きなリンクカードを表示させることができます。
+                        そのため、<span class="font-bold underline">①本投稿に「YouTubeのURL」のみ</span>を入れ、その直後に<span class="font-bold underline">②返信として「資料URL（およびコミックURL）」</span>を繋げる運用にすることで、常にYouTubeの大きなリンクカードを表示させることができます。
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">省庁名 <span class="text-slate-400 font-normal">※任意（入力すると「〇〇の」と追加されます）</span></label>
@@ -543,8 +543,18 @@
                     <h4 class="font-bold text-slate-800 border-l-4 border-indigo-500 pl-3 mb-2 text-base">人物の固定化について</h4>
                     <p class="mb-2">画像生成AIの特性上、同じプロンプトでも顔が変化します。</p>
                     <ul class="list-disc pl-5 space-y-1">
-                        <li><strong>毎回新しい顔（デフォルト）：</strong> 動画ごとに違う専門家を呼びたい場合に向いています。</li>
+                        <li><strong>毎回新しい顔（デフォルト）：</strong> 動画ごとに違う専門家を呼びたい場合に向いています（※1つの動画内では人物・服装を統一します）。</li>
                         <li><strong>常に同じ顔（固定）：</strong> チャンネル専属キャスターとして、AIの定番の顔を引き出し、ブレを少なくしたい場合に向いています。</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h4 class="font-bold text-slate-800 border-l-4 border-emerald-500 pl-3 mb-2 text-base">上部ツールボタンの活用</h4>
+                    <ul class="list-disc pl-5 space-y-1.5">
+                        <li><strong>X投稿作成：</strong> 本投稿（YouTube URL専用）と返信（資料・コミックURL用）の2段構成で投稿文を作成できます。</li>
+                        <li><strong>スライド作成：</strong> 日本語フォント指定・表紙右下アイコン・図表配置・連続生成指示を組み込んだPPTX生成プロンプトを作成できます。</li>
+                        <li><strong>コミック作成：</strong> 選択中の人物設定・服装・音声・台本・動画画像・拡張設定を自動連動させた解説漫画プロンプトを作成できます。</li>
+                        <li><strong>解説画像作成：</strong> ベースカラーを指定したインフォグラフィック・解説画像用プロンプトを作成できます。</li>
                     </ul>
                 </section>
             </div>
@@ -1007,6 +1017,88 @@
         let customSets = [];
         let activeCustomSetId = null;
 
+        // ストレージ制限環境（iframeやプライベートブラウジング等）でも安全に動作するラッパー
+        function safeStorageGet(key) {
+            try {
+                return localStorage.getItem(key);
+            } catch (err) {
+                console.warn('localStorageの読み込みに失敗しました:', key, err);
+                return null;
+            }
+        }
+
+        function safeStorageSet(key, value) {
+            try {
+                localStorage.setItem(key, value);
+                return true;
+            } catch (err) {
+                console.warn('localStorageの保存に失敗しました:', key, err);
+                return false;
+            }
+        }
+
+        function safeStorageRemove(key) {
+            try {
+                localStorage.removeItem(key);
+            } catch (err) {
+                console.warn('localStorageの削除に失敗しました:', key, err);
+            }
+        }
+
+        // モーダル開閉の共通ヘルパー（タイマー競合の防止とESCキー対応用）
+        const modalTimers = {};
+        const openModalOrder = [];
+
+        function openModalById(modalId, contentId) {
+            const modal = document.getElementById(modalId);
+            const modalContent = document.getElementById(contentId);
+            if (!modal || !modalContent) return;
+
+            if (modalTimers[modalId]) {
+                clearTimeout(modalTimers[modalId]);
+                delete modalTimers[modalId];
+            }
+
+            if (!openModalOrder.includes(modalId)) {
+                openModalOrder.push(modalId);
+            }
+
+            modal.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                modal.classList.remove('opacity-0');
+                modalContent.classList.remove('scale-95');
+                modalContent.classList.add('scale-100');
+            });
+        }
+
+        function closeModalById(modalId, contentId) {
+            const modal = document.getElementById(modalId);
+            const modalContent = document.getElementById(contentId);
+            if (!modal || !modalContent) return;
+
+            if (modalTimers[modalId]) {
+                clearTimeout(modalTimers[modalId]);
+            }
+
+            const idx = openModalOrder.indexOf(modalId);
+            if (idx !== -1) openModalOrder.splice(idx, 1);
+
+            modal.classList.add('opacity-0');
+            modalContent.classList.remove('scale-100');
+            modalContent.classList.add('scale-95');
+
+            modalTimers[modalId] = setTimeout(() => {
+                modal.classList.add('hidden');
+                delete modalTimers[modalId];
+            }, 300);
+        }
+
+        function isValidSelectOption(selectId, value) {
+            const selectEl = document.getElementById(selectId);
+            if (!selectEl) return false;
+            return Array.from(selectEl.options).some(opt => opt.value === value);
+        }
+
         function init() {
             promptData.forEach((item, index) => {
                 item.id = 'prompt-' + index;
@@ -1015,11 +1107,16 @@
                 else item.type = 'image';
             });
 
-            const storedDefaults = localStorage.getItem(STORAGE_KEY);
+            const storedDefaults = safeStorageGet(STORAGE_KEY);
             if (storedDefaults) {
                 try {
-                    defaultSelected = JSON.parse(storedDefaults);
-                    validateDefaults();
+                    const parsed = JSON.parse(storedDefaults);
+                    if (parsed && typeof parsed === 'object') {
+                        defaultSelected = parsed;
+                        validateDefaults();
+                    } else {
+                        setInitialDefaults();
+                    }
                 } catch(e) {
                     setInitialDefaults();
                 }
@@ -1027,60 +1124,57 @@
                 setInitialDefaults();
             }
 
-            const storedProfile = localStorage.getItem(PROFILE_STORAGE_KEY);
-            if (storedProfile) {
+            const storedProfile = safeStorageGet(PROFILE_STORAGE_KEY);
+            if (storedProfile && isValidSelectOption('char-profile', storedProfile)) {
                 currentCharProfile = storedProfile;
-                const profileSelect = document.getElementById('char-profile');
-                if (profileSelect) profileSelect.value = currentCharProfile;
+                document.getElementById('char-profile').value = currentCharProfile;
             }
 
-            const storedVariation = localStorage.getItem(VARIATION_STORAGE_KEY);
-            if (storedVariation) {
+            const storedVariation = safeStorageGet(VARIATION_STORAGE_KEY);
+            if (storedVariation && isValidSelectOption('char-variation', storedVariation)) {
                 currentCharVariation = storedVariation;
-                const variationSelect = document.getElementById('char-variation');
-                if (variationSelect) variationSelect.value = currentCharVariation;
+                document.getElementById('char-variation').value = currentCharVariation;
             }
 
-            const storedSeason = localStorage.getItem(SEASON_STORAGE_KEY);
-            if (storedSeason) {
+            const storedSeason = safeStorageGet(SEASON_STORAGE_KEY);
+            if (storedSeason && isValidSelectOption('char-season', storedSeason)) {
                 currentCharSeason = storedSeason;
-                const seasonSelect = document.getElementById('char-season');
-                if (seasonSelect) seasonSelect.value = currentCharSeason;
+                document.getElementById('char-season').value = currentCharSeason;
             }
 
-            const storedStyle = localStorage.getItem(STYLE_STORAGE_KEY);
-            if (storedStyle) {
+            const storedStyle = safeStorageGet(STYLE_STORAGE_KEY);
+            if (storedStyle && isValidSelectOption('char-style', storedStyle)) {
                 currentCharStyle = storedStyle;
-                const styleSelect = document.getElementById('char-style');
-                if (styleSelect) styleSelect.value = currentCharStyle;
+                document.getElementById('char-style').value = currentCharStyle;
             }
 
-            const storedSuffix = localStorage.getItem(SUFFIX_STORAGE_KEY);
+            const storedSuffix = safeStorageGet(SUFFIX_STORAGE_KEY);
             if (storedSuffix) {
                 currentCustomSuffix = storedSuffix;
                 const suffixInput = document.getElementById('custom-suffix');
                 if (suffixInput) suffixInput.value = currentCustomSuffix;
             }
 
-            const storedImage = localStorage.getItem(REF_IMAGE_STORAGE_KEY);
+            const storedImage = safeStorageGet(REF_IMAGE_STORAGE_KEY);
             if (storedImage) {
                 displayReferenceImage(storedImage);
             }
 
-            const storedSets = localStorage.getItem(CUSTOM_SETS_STORAGE_KEY);
+            const storedSets = safeStorageGet(CUSTOM_SETS_STORAGE_KEY);
             if (storedSets) {
                 try {
-                    customSets = JSON.parse(storedSets);
+                    const parsedSets = JSON.parse(storedSets);
+                    customSets = Array.isArray(parsedSets) ? parsedSets : [];
                 } catch(e) {
                     customSets = [];
                 }
             }
 
-            const storedActiveSet = localStorage.getItem(ACTIVE_SET_STORAGE_KEY);
+            const storedActiveSet = safeStorageGet(ACTIVE_SET_STORAGE_KEY);
             if (storedActiveSet && customSets.some(s => s.id === storedActiveSet)) {
                 activeCustomSetId = storedActiveSet;
             } else if (storedActiveSet) {
-                localStorage.removeItem(ACTIVE_SET_STORAGE_KEY);
+                safeStorageRemove(ACTIVE_SET_STORAGE_KEY);
             }
 
             renderCustomSets();
@@ -1109,15 +1203,15 @@
         }
 
         function saveDefaults() {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultSelected));
+            safeStorageSet(STORAGE_KEY, JSON.stringify(defaultSelected));
         }
 
         function setActiveSet(id) {
             activeCustomSetId = id;
             if (id) {
-                localStorage.setItem(ACTIVE_SET_STORAGE_KEY, id);
+                safeStorageSet(ACTIVE_SET_STORAGE_KEY, id);
             } else {
-                localStorage.removeItem(ACTIVE_SET_STORAGE_KEY);
+                safeStorageRemove(ACTIVE_SET_STORAGE_KEY);
             }
             renderCustomSets();
         }
@@ -1130,7 +1224,7 @@
 
         function changeCharacterProfile(value) {
             currentCharProfile = value;
-            localStorage.setItem(PROFILE_STORAGE_KEY, value);
+            safeStorageSet(PROFILE_STORAGE_KEY, value);
             clearActiveSet();
             renderDefaultPrompts();
             renderContent();
@@ -1139,7 +1233,7 @@
 
         function changeCharacterVariation(value) {
             currentCharVariation = value;
-            localStorage.setItem(VARIATION_STORAGE_KEY, value);
+            safeStorageSet(VARIATION_STORAGE_KEY, value);
             clearActiveSet();
             renderDefaultPrompts();
             renderContent();
@@ -1148,7 +1242,7 @@
 
         function changeCharacterSeason(value) {
             currentCharSeason = value;
-            localStorage.setItem(SEASON_STORAGE_KEY, value);
+            safeStorageSet(SEASON_STORAGE_KEY, value);
             clearActiveSet();
             renderDefaultPrompts();
             renderContent();
@@ -1157,7 +1251,7 @@
 
         function changeCharacterStyle(value) {
             currentCharStyle = value;
-            localStorage.setItem(STYLE_STORAGE_KEY, value);
+            safeStorageSet(STYLE_STORAGE_KEY, value);
             clearActiveSet();
             renderDefaultPrompts();
             renderContent();
@@ -1165,7 +1259,8 @@
         }
 
         function changeCustomSuffix(value) {
-            const urlRegex = /^https?:\/\/[^\s]+$/;
+            // 手入力途中の誤爆を防ぎ、ドメイン＋パスを持つ完全なURL貼り付け時のみ自動変換する
+            const urlRegex = /^https?:\/\/[^\s/$.?#]+\.[^\s/]+\/[^\s]+$/i;
             if (urlRegex.test(value.trim())) {
                 const autoConverted = `--ar 16:9 --cref ${value.trim()} --cw 100 --v 6.1`;
                 value = autoConverted;
@@ -1174,7 +1269,7 @@
                 showToast("Midjourney用のパラメータに自動変換しました");
             }
             currentCustomSuffix = value;
-            localStorage.setItem(SUFFIX_STORAGE_KEY, value);
+            safeStorageSet(SUFFIX_STORAGE_KEY, value);
             clearActiveSet();
             renderDefaultPrompts();
             renderContent();
@@ -1211,13 +1306,11 @@
                     ctx.drawImage(img, 0, 0, width, height);
                     
                     const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-                    try {
-                        localStorage.setItem(REF_IMAGE_STORAGE_KEY, dataUrl);
+                    if (safeStorageSet(REF_IMAGE_STORAGE_KEY, dataUrl)) {
                         displayReferenceImage(dataUrl);
                         showToast("ベース画像を保存しました");
-                    } catch (err) {
-                        console.error('画像の保存に失敗しました', err);
-                        showToast("画像の保存に失敗しました（容量上限等）");
+                    } else {
+                        showToast("画像の保存に失敗しました（容量上限・制限等）");
                     }
                 }
                 img.src = e.target.result;
@@ -1237,7 +1330,7 @@
         }
 
         function clearReferenceImage(silent = false) {
-            localStorage.removeItem(REF_IMAGE_STORAGE_KEY);
+            safeStorageRemove(REF_IMAGE_STORAGE_KEY);
             const preview = document.getElementById('image-preview');
             const placeholder = document.getElementById('image-preview-placeholder');
             const clearBtn = document.getElementById('btn-clear-image');
@@ -1259,7 +1352,7 @@
             currentCustomSuffix = '';
             const suffixInput = document.getElementById('custom-suffix');
             if (suffixInput) suffixInput.value = '';
-            localStorage.removeItem(SUFFIX_STORAGE_KEY);
+            safeStorageRemove(SUFFIX_STORAGE_KEY);
             
             clearReferenceImage(true);
             
@@ -1543,15 +1636,7 @@
         }
 
         function resetDefaults() {
-            const modal = document.getElementById('confirm-modal');
-            const modalContent = document.getElementById('confirm-modal-content');
-            
-            modal.classList.remove('hidden');
-            setTimeout(() => {
-                modal.classList.remove('opacity-0');
-                modalContent.classList.remove('scale-95');
-                modalContent.classList.add('scale-100');
-            }, 10);
+            openModalById('confirm-modal', 'confirm-modal-content');
 
             document.getElementById('confirm-ok').onclick = () => {
                 executeReset();
@@ -1561,28 +1646,19 @@
         }
 
         function closeModal() {
-            const modal = document.getElementById('confirm-modal');
-            const modalContent = document.getElementById('confirm-modal-content');
-            
-            modal.classList.add('opacity-0');
-            modalContent.classList.remove('scale-100');
-            modalContent.classList.add('scale-95');
-            
-            setTimeout(() => {
-                modal.classList.add('hidden');
-            }, 300);
+            closeModalById('confirm-modal', 'confirm-modal-content');
         }
 
         function executeReset() {
-            localStorage.removeItem(STORAGE_KEY);
-            localStorage.removeItem(PROFILE_STORAGE_KEY);
-            localStorage.removeItem(VARIATION_STORAGE_KEY);
-            localStorage.removeItem(SEASON_STORAGE_KEY);
-            localStorage.removeItem(STYLE_STORAGE_KEY);
-            localStorage.removeItem(CUSTOM_SETS_STORAGE_KEY);
-            localStorage.removeItem(SUFFIX_STORAGE_KEY);
-            localStorage.removeItem(REF_IMAGE_STORAGE_KEY);
-            localStorage.removeItem(ACTIVE_SET_STORAGE_KEY);
+            safeStorageRemove(STORAGE_KEY);
+            safeStorageRemove(PROFILE_STORAGE_KEY);
+            safeStorageRemove(VARIATION_STORAGE_KEY);
+            safeStorageRemove(SEASON_STORAGE_KEY);
+            safeStorageRemove(STYLE_STORAGE_KEY);
+            safeStorageRemove(CUSTOM_SETS_STORAGE_KEY);
+            safeStorageRemove(SUFFIX_STORAGE_KEY);
+            safeStorageRemove(REF_IMAGE_STORAGE_KEY);
+            safeStorageRemove(ACTIVE_SET_STORAGE_KEY);
             
             currentCharProfile = 'default';
             const profileSelect = document.getElementById('char-profile');
@@ -1860,15 +1936,163 @@
 
         function openSaveSetModal() {
             document.getElementById('set-name-input').value = '';
-            const modal = document.getElementById('save-set-modal');
-            const modalContent = document.getElementById('save-set-modal-content');
-            modal.classList.remove('hidden');
-            setTimeout(() => {
-                modal.classList.remove('opacity-0');
-                modalContent.classList.remove('scale-95');
-                modalContent.classList.add('scale-100');
-            }, 10);
+            openModalById('save-set-modal', 'save-set-modal-content');
             document.getElementById('set-name-input').focus();
+        }
+
+        function closeSaveSetModal() {
+            closeModalById('save-set-modal', 'save-set-modal-content');
+        }
+
+        function executeSaveSet() {
+            const name = document.getElementById('set-name-input').value.trim();
+            if (!name) {
+                showToast("タイトルを入力してください");
+                return;
+            }
+            if (customSets.length >= 5) {
+                showToast("登録できるのは最大5つまでです");
+                closeSaveSetModal();
+                return;
+            }
+
+            const newSet = {
+                id: Date.now().toString(),
+                name: name,
+                profile: currentCharProfile,
+                variation: currentCharVariation,
+                season: currentCharSeason,
+                style: currentCharStyle,
+                suffix: currentCustomSuffix,
+                audio: defaultSelected.audio,
+                image: defaultSelected.image,
+                script: defaultSelected.script
+            };
+
+            customSets.push(newSet);
+            safeStorageSet(CUSTOM_SETS_STORAGE_KEY, JSON.stringify(customSets));
+            
+            setActiveSet(newSet.id);
+            closeSaveSetModal();
+            showToast("セットを保存しました");
+        }
+
+        function applyCustomSet(setId) {
+            const set = customSets.find(s => s.id === setId);
+            if (!set) return;
+
+            const safeSet = {
+                audio: promptData.find(p => p.id === set.audio) ? set.audio : promptData.find(p => p.type === 'audio')?.id,
+                image: promptData.find(p => p.id === set.image) ? set.image : promptData.find(p => p.type === 'image')?.id,
+                script: promptData.find(p => p.id === set.script) ? set.script : promptData.find(p => p.type === 'script')?.id,
+                profile: isValidSelectOption('char-profile', set.profile) ? set.profile : 'default',
+                variation: isValidSelectOption('char-variation', set.variation) ? set.variation : 'dynamic',
+                season: isValidSelectOption('char-season', set.season) ? set.season : 'auto',
+                style: isValidSelectOption('char-style', set.style) ? set.style : 'formal',
+                suffix: set.suffix || ''
+            };
+
+            currentCharProfile = safeSet.profile;
+            const profileSelect = document.getElementById('char-profile');
+            if (profileSelect) profileSelect.value = currentCharProfile;
+            safeStorageSet(PROFILE_STORAGE_KEY, currentCharProfile);
+
+            currentCharVariation = safeSet.variation;
+            const variationSelect = document.getElementById('char-variation');
+            if (variationSelect) variationSelect.value = currentCharVariation;
+            safeStorageSet(VARIATION_STORAGE_KEY, currentCharVariation);
+
+            currentCharSeason = safeSet.season;
+            const seasonSelect = document.getElementById('char-season');
+            if (seasonSelect) seasonSelect.value = currentCharSeason;
+            safeStorageSet(SEASON_STORAGE_KEY, currentCharSeason);
+
+            currentCharStyle = safeSet.style;
+            const styleSelect = document.getElementById('char-style');
+            if (styleSelect) styleSelect.value = currentCharStyle;
+            safeStorageSet(STYLE_STORAGE_KEY, currentCharStyle);
+
+            currentCustomSuffix = safeSet.suffix;
+            const suffixInput = document.getElementById('custom-suffix');
+            if (suffixInput) suffixInput.value = currentCustomSuffix;
+            safeStorageSet(SUFFIX_STORAGE_KEY, currentCustomSuffix);
+
+            defaultSelected.audio = safeSet.audio;
+            defaultSelected.image = safeSet.image;
+            defaultSelected.script = safeSet.script;
+            saveDefaults();
+
+            setActiveSet(setId);
+
+            renderDefaultPrompts();
+            renderContent();
+            updateDefaultButtonsState();
+            
+            showToast(`セット「${set.name}」を適用しました`);
+        }
+
+        function openDeleteSetModal(setId, setName) {
+            document.getElementById('delete-set-name').textContent = setName;
+            
+            const btn = document.getElementById('confirm-delete-set-btn');
+            btn.onclick = () => {
+                executeDeleteSet(setId);
+            };
+
+            openModalById('delete-set-modal', 'delete-set-modal-content');
+        }
+
+        function closeDeleteSetModal() {
+            closeModalById('delete-set-modal', 'delete-set-modal-content');
+        }
+
+        function executeDeleteSet(setId) {
+            customSets = customSets.filter(s => s.id !== setId);
+            safeStorageSet(CUSTOM_SETS_STORAGE_KEY, JSON.stringify(customSets));
+            
+            if (activeCustomSetId === setId) {
+                setActiveSet(null);
+            } else {
+                renderCustomSets();
+            }
+            
+            closeDeleteSetModal();
+            showToast("セットを削除しました");
+        }
+
+        function openManualModal() {
+            openModalById('manual-modal', 'manual-modal-content');
+        }
+
+        function closeManualModal() {
+            closeModalById('manual-modal', 'manual-modal-content');
+        }
+
+        function openExtensionGuideModal() {
+            openModalById('extension-guide-modal', 'extension-guide-modal-content');
+        }
+
+        function closeExtensionGuideModal() {
+            closeModalById('extension-guide-modal', 'extension-guide-modal-content');
+        }
+
+        // --- X投稿機能 ---
+        function openXPostModal() {
+            // 日付の初期設定
+            const now = new Date();
+            const month = now.getMonth() + 1;
+            const day = now.getDate();
+            const dateInput = document.getElementById('x-input-date');
+            if (!dateInput.value) {
+                dateInput.value = `${month}月${day}日`;
+            }
+            
+            updateXPostPreview();
+            openModalById('x-post-modal', 'x-post-modal-content');
+        }
+
+        function closeXPostModal() {
+            closeModalById('x-post-modal', 'x-post-modal-content');
         }
 
         function closeSaveSetModal() {
@@ -2130,13 +2354,17 @@
 
         // --- スライド作成機能 ---
         function openSlideModal() {
-            const modal = document.getElementById('slide-modal');
-            const modalContent = document.getElementById('slide-modal-content');
-            
             // 初回または空欄時のみテンプレートを生成し、手動編集内容を保持する
             if (!document.getElementById('slide-prompt-text').value.trim()) {
                 updateSlidePreview();
             }
+
+            openModalById('slide-modal', 'slide-modal-content');
+        }
+
+        function closeSlideModal() {
+            closeModalById('slide-modal', 'slide-modal-content');
+        }
 
             modal.classList.remove('hidden');
             setTimeout(() => {
@@ -2188,18 +2416,13 @@
 
         // --- コミック作成機能 ---
         function openComicModal() {
-            const modal = document.getElementById('comic-modal');
-            const modalContent = document.getElementById('comic-modal-content');
-
             // 現在の人物・服装・音声・画像・拡張設定を反映してプロンプトを更新
             updateComicPreview();
+            openModalById('comic-modal', 'comic-modal-content');
+        }
 
-            modal.classList.remove('hidden');
-            setTimeout(() => {
-                modal.classList.remove('opacity-0');
-                modalContent.classList.remove('scale-95');
-                modalContent.classList.add('scale-100');
-            }, 10);
+        function closeComicModal() {
+            closeModalById('comic-modal', 'comic-modal-content');
         }
 
         function closeComicModal() {
@@ -2237,68 +2460,148 @@
             const selectedAudio = promptData.find(p => p.id === defaultSelected.audio) || promptData.find(p => p.type === 'audio');
             const selectedImage = promptData.find(p => p.id === defaultSelected.image) || promptData.find(p => p.type === 'image');
             const selectedScript = promptData.find(p => p.id === defaultSelected.script) || promptData.find(p => p.type === 'script');
-            const hasRefImage = Boolean(localStorage.getItem(REF_IMAGE_STORAGE_KEY));
+            const hasRefImage = Boolean(safeStorageGet(REF_IMAGE_STORAGE_KEY));
             const trimmedSuffix = currentCustomSuffix.trim();
+            // 動画画像プロンプトから背景・世界観のエッセンスを抽出（選択中の人物・服装設定と矛盾しないよう汎用人物描写を整理）
+            let linkedImageExcerpt = '';
+            if (syncImage && selectedImage) {
+                const genericCharRegex = /of a (?:live-action )?host and an expert with gentle, warm, and approachable facial expressions, (?:¥)?standing on the left and right respectively, engaging in a formal (?:policy )?discussion\./gi;
+                linkedImageExcerpt = selectedImage.content
+                    .replace(genericCharRegex, 'featuring the two characters defined above in conversation.')
+                    .replace(/Include a text logo "一般社団法人日本みらい研"[^.]*\./gi, '')
+                    .replace(/Keep the bottom area of the image clean and unobtrusive\./gi, '')
+                    .trim();
+            }
 
-            // 季節・スタイル・人物の日本語＆英語マッピング
-            const resolvedSeason = getResolvedSeasonKey();
-            const seasonLabelsJa = { spring: '春服', summer: '夏服', autumn: '秋服', winter: '冬服', none: '通年' };
-            const styleLabelsJa = { formal: 'フォーマル', casual: 'カジュアル', random: 'ランダム' };
-            const variationLabelsJa = {
-                dynamic: 'コミック内で顔・服装を統一',
-                fixed: 'シリーズ固定キャラクター'
-            };
+            let promptText = '';
 
-            const profileDetails = {
-                default: {
-                    shortJa: '指定なし（デフォルト）',
-                    ja: '親しみやすく温かみのある表情をした「進行役」と「専門家」の2名',
-                    en: 'a host and an expert with gentle, warm, and approachable facial expressions',
-                    L: 'neutral',
-                    R: 'neutral'
-                },
-                patternA: {
-                    shortJa: 'パターンA（30代男性×50代男性）',
-                    ja: '30代男性（進行役）と50代ベテラン男性（専門家）の2名（王道ビジネス系・温かく知的な表情）',
-                    en: 'a Japanese male host in his 30s and a veteran Japanese male expert in his 50s with gentle, warm, approachable expressions',
-                    L: 'male',
-                    R: 'male'
-                },
-                patternB: {
-                    shortJa: 'パターンB（30代女性×40代男性）',
-                    ja: '30代女性（進行役）と40代男性（専門家）の2名（親しみやすさ重視・柔らかい表情）',
-                    en: 'a Japanese female host in her 30s and a Japanese male expert in his 40s with gentle, warm, approachable expressions',
-                    L: 'female',
-                    R: 'male'
-                },
-                patternC: {
-                    shortJa: 'パターンC（40代男性×40代女性）',
-                    ja: '40代男性（進行役）と40代女性（専門家）の2名（先進的・知的で洗練された表情）',
-                    en: 'a Japanese male host in his 40s and a Japanese female expert in her 40s with gentle, warm, approachable expressions',
-                    L: 'male',
-                    R: 'female'
-                },
-                patternD: {
-                    shortJa: 'パターンD（20代女性×40代男性）',
-                    ja: '20代の清楚で落ち着いた女性（進行役）と40代の知的な学者風男性（専門家）の2名',
-                    en: 'a neat Japanese female anchor-style host in her 20s and an intellectual Japanese male scholar-style expert in his 40s with gentle, warm expressions',
-                    L: 'female',
-                    R: 'male'
-                },
-                patternE: {
-                    shortJa: 'パターンE（30代女性×50代男性）',
-                    ja: '30代の落ち着いた女性（進行役）と50代白髪の評論家風男性（専門家）の2名（報道特番・深掘り系）',
-                    en: 'a Japanese female caster in her 30s and a Japanese male commentator in his 50s with grey hair, both with gentle, warm expressions',
-                    L: 'female',
-                    R: 'male'
-                },
-                patternF: {
-                    shortJa: 'パターンF（40代男性×30代女性）',
-                    ja: '40代の安定感ある男性（進行役）と30代のモダンな女性（専門家）の2名',
-                    en: 'a reliable Japanese male caster in his 40s and a modern Japanese female analyst in her 30s with gentle, warm expressions',
-                    L: 'male',
-                    R: 'female'
+            if (outputLang === 'ja-full') {
+                const lines = [];
+                lines.push('提供されたすべてのソース資料の内容を網羅的に整理し、重要なポイントがひと目で理解できる「解説コミック（漫画）」を作成してください。');
+                lines.push('');
+                lines.push('【作業の進め方】');
+                lines.push('・まずコマ割り・セリフ・図解を含むネーム（ストーリー構成）を組み立てたうえで、そのまま続けてコミック画像の生成まで一貫して実行してください。');
+                lines.push('');
+                lines.push('【1. コミック形式・レイアウト】');
+                lines.push(`・形式: ${formatMap[format].ja}`);
+                lines.push('・文字・吹き出し: 日本語が文字化けしない視認性の高いゴシック体・漫画用フォントを使用し、セリフは短く簡潔にまとめること。');
+                lines.push('・視覚化: 重要な数値・仕組み・比較ポイントについては、コマ内に見やすいミニグラフ・図解・アイコンを適切に組み込むこと。');
+                lines.push('・クレジット表記: 1コマ目またはページ右上に「一般社団法人日本みらい研」のテキストロゴを崩れなく配置すること。また、読み込んだ資料に「一般社団法人日本みらい研」の記載がある場合は、最終コマの結びまたは欄外に「※本解説は一般社団法人日本みらい研の分析に基づいています」と自然に記載すること。');
+                lines.push(`・配色: ${baseColor ? `ベースカラーは「${baseColor}」系を基調とし、文字と吹き出しの可読性を高く保つこと。` : '読み込んだ資料のテーマや雰囲気に最適な配色を自動で選択し、視認性を高く保つこと。'}`);
+
+                if (syncChar) {
+                    const consistencyRule = currentCharVariation === 'fixed'
+                        ? 'シリーズ固定キャラクターとして、全コマ・全ページおよび別回を通して同一の顔立ち・髪型・服装（色・形・細部まで一切変更しない）を厳密に維持すること。'
+                        : '今回のコミックの最初から最後のコマまで、登場人物の顔立ち・髪型・服装（色・形・細部まで一切変更しない）を完全に統一し、コマ間で別人や別衣装にならないようにすること。';
+                    lines.push('');
+                    lines.push('【2. 登場人物・服装・一貫性ルール】');
+                    lines.push(`・キャラクター設定: ${prof.ja}`);
+                    lines.push(`・服装（${seasonLabelsJa[resolvedSeason]} × ${styleLabelsJa[styleKey]}）: ${clothDescJa}`);
+                    lines.push(`・一貫性: ${consistencyRule}`);
                 }
+
+                lines.push('');
+                lines.push('【3. ストーリー・セリフの基本ルール】');
+                if (syncAudio) {
+                    if (selectedAudio) {
+                        lines.push(`・解説トーン基準（音声概要）: 「${selectedAudio.title}」 — ${selectedAudio.desc}`);
+                    }
+                    if (selectedScript) {
+                        lines.push(`・対話スタイル基準（動画台本）: 「${selectedScript.title}」 — ${selectedScript.desc}`);
+                    }
+                }
+                lines.push('・事実の厳守: 推測や外部知識は一切交えず、提供されたソース資料内の事実とデータのみに基づいて構成すること。');
+                lines.push('・冒頭ルールの厳守: 1コマ目での自己紹介（「私は〇〇です」「進行役の〇〇です」等）や、相手の名前・役職呼び（「〇〇さん」「専門家さん」「キャスター」「進行役」等）は一切入れず、いきなり本題のトピックや核心の問いかけから自然に物語をスタートさせること。');
+
+                lines.push('');
+                lines.push('【4. 画風・ビジュアル演出】');
+                lines.push(`・描画タッチ: ${artMap[artStyle].ja}`);
+                if (syncImage && selectedImage) {
+                    lines.push(`・背景・演出リファレンス（選択中の動画画像スタイル「${selectedImage.title}」より）:`);
+                    lines.push(`  ${linkedImageExcerpt}`);
+                }
+
+                if (syncExt && (trimmedSuffix || hasRefImage)) {
+                    lines.push('');
+                    lines.push('【5. 拡張設定・追加指定】');
+                    if (hasRefImage) {
+                        lines.push('・ベース画像参照: 別途添付するベース画像の人物の顔立ち・雰囲気を忠実にコミックキャラクターへ反映すること。');
+                    }
+                    if (trimmedSuffix) {
+                        lines.push(`・追加指示 / パラメータ: ${trimmedSuffix}`);
+                    }
+                }
+
+                promptText = lines.join('\n');
+            } else {
+                // 英語ビジュアル重視プロンプト
+                const enParts = [];
+                enParts.push(`Create ${formatMap[format].en} explaining the key points and data from the provided policy documents.`);
+                enParts.push(`Art style: ${artMap[artStyle].en}`);
+
+                if (baseColor) {
+                    enParts.push(`Color palette: Based on "${baseColor}" tones with high contrast and clear legibility for speech bubbles.`);
+                }
+
+                if (syncChar) {
+                    const enConsistency = currentCharVariation === 'fixed'
+                        ? 'Use the exact same consistent recurring characters with identical facial features, hairstyles, and the exact same clothing across every panel and the entire series, never changing outfits between panels.'
+                        : 'Maintain strict visual consistency from the first panel to the final panel: both characters must keep the exact same facial features, hairstyles, and exact same outfits (identical colors, styles, and details) across every single panel without ever changing clothes.';
+                    enParts.push(`Characters & Outfits: ${prof.en}, ${clothDescEn}. ${enConsistency}`);
+                }
+
+                const toneHints = [];
+                if (syncAudio) {
+                    if (selectedAudio) toneHints.push(`Audio tone reference: "${selectedAudio.title}" (${selectedAudio.desc})`);
+                    if (selectedScript) toneHints.push(`Dialogue style reference: "${selectedScript.title}" (${selectedScript.desc})`);
+                }
+                const tonePrefix = toneHints.length > 0 ? `${toneHints.join(' / ')}. ` : '';
+                enParts.push(`Narrative & Dialogue: ${tonePrefix}Keep Japanese speech bubbles crisp, concise, and legible with clean Japanese gothic/manga font. Start directly with the main topic in panel 1 without any self-introductions or calling titles/names/roles. Stick strictly to facts and data from the source documents, embedding clean mini-charts or diagrams inside panels where helpful.`);
+
+                if (syncImage && selectedImage) {
+                    const refLabel = artStyle === 'linked'
+                        ? 'Visual & Background Reference Details'
+                        : `Background & Atmosphere Reference ("${selectedImage.title}")`;
+                    enParts.push(`${refLabel}: ${linkedImageExcerpt}`);
+                }
+
+                enParts.push('Include a clean text logo "一般社団法人日本みらい研" in the top right corner of the page/first panel.');
+
+                if (syncExt) {
+                    if (hasRefImage) {
+                        enParts.push('Faithfully reflect the facial features and likeness of the attached reference base image in the comic characters.');
+                    }
+                    if (trimmedSuffix) {
+                        enParts.push(trimmedSuffix);
+                    }
+                }
+
+                promptText = enParts.join('\n\n');
+            }
+
+            document.getElementById('comic-prompt-text').value = promptText;
+            if (showRefreshToast) {
+                showToast("現在の最新設定でコミックプロンプトを再生成しました");
+            }
+        }
+
+        function copyComicPrompt(btnElement) {
+            const text = document.getElementById('comic-prompt-text').value;
+            copyTextToClipboardWithBtn(text, btnElement, "コミック作成用プロンプトをコピーしました");
+        }
+
+        // --- 解説画像作成機能 ---
+        function openImageDescModal() {
+            if (!document.getElementById('image-desc-preview').value.trim()) {
+                updateImageDescPreview();
+            }
+
+            openModalById('image-desc-modal', 'image-desc-modal-content');
+        }
+
+        function closeImageDescModal() {
+            closeModalById('image-desc-modal', 'image-desc-modal-content');
+        }
             };
 
             const prof = profileDetails[currentCharProfile] || profileDetails.default;
@@ -2643,6 +2946,14 @@
                     }
                 });
             }
+
+            // ESCキーで最前面のモーダルを閉じる
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && openModalOrder.length > 0) {
+                    const topModalId = openModalOrder[openModalOrder.length - 1];
+                    closeModalById(topModalId, `${topModalId}-content`);
+                }
+            });
         });
     </script>
 </body>
