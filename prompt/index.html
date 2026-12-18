@@ -223,7 +223,7 @@
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
             </div>
-            <div class="p-6 overflow-y-auto text-sm text-slate-700 flex flex-col h-full">
+            <div class="p-6 overflow-y-auto min-h-0 flex-1 text-sm text-slate-700 flex flex-col">
                 <div class="bg-emerald-50 text-emerald-800 p-3 rounded-lg text-xs mb-4">
                     以下のプロンプトは直接編集（追加・修正・削除）が可能です。整えた後にコピーしてChatGPT等へ貼り付けてください。
                 </div>
@@ -255,7 +255,7 @@
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
             </div>
-            <div class="p-6 overflow-y-auto text-sm text-slate-700 flex flex-col space-y-4">
+            <div class="p-6 overflow-y-auto min-h-0 flex-1 text-sm text-slate-700 flex flex-col space-y-4">
                 <!-- 現在のツール設定との連動サマリー -->
                 <div class="bg-orange-50 border border-orange-200 text-orange-900 p-3 rounded-lg text-xs">
                     <div class="font-bold mb-1.5 flex items-center justify-between">
@@ -356,7 +356,7 @@
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
             </div>
-            <div class="p-6 overflow-y-auto text-sm text-slate-700 flex flex-col space-y-4 h-full">
+            <div class="p-6 overflow-y-auto min-h-0 flex-1 text-sm text-slate-700 flex flex-col space-y-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">ベースカラーの設定 <span class="text-slate-400 font-normal">※空欄の場合はAIにお任せになります</span></label>
                     <input type="text" id="image-desc-color" placeholder="例: 青、アースカラー、ネイビー" value="" oninput="updateImageDescPreview()" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-pink-500 focus:outline-none">
@@ -391,7 +391,7 @@
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
             </div>
-            <div class="p-6 overflow-y-auto text-sm text-slate-700 flex flex-col md:flex-row gap-6">
+            <div class="p-6 overflow-y-auto min-h-0 flex-1 text-sm text-slate-700 flex flex-col md:flex-row gap-6">
                 <!-- 入力フォーム -->
                 <div class="w-full md:w-1/2 space-y-4">
                     <div class="bg-blue-50 text-blue-800 p-3 rounded-lg text-xs mb-4 leading-relaxed">
@@ -519,7 +519,7 @@
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
             </div>
-            <div class="p-6 overflow-y-auto text-sm text-slate-700 space-y-6">
+            <div class="p-6 overflow-y-auto min-h-0 flex-1 text-sm text-slate-700 space-y-6">
                 <section>
                     <h4 class="font-bold text-slate-800 border-l-4 border-blue-500 pl-3 mb-2 text-base">基本の使い方</h4>
                     <ol class="list-decimal pl-5 space-y-2">
@@ -576,7 +576,7 @@
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
             </div>
-            <div class="p-6 text-sm text-slate-700 space-y-4 overflow-y-auto">
+            <div class="p-6 text-sm text-slate-700 space-y-4 overflow-y-auto min-h-0 flex-1">
                 <p>拡張設定を使うと、顔の完全固定や特定のパラメータの自動付与が可能になります。</p>
                 
                 <div class="bg-blue-50 p-3 rounded-lg border border-blue-100">
@@ -1278,10 +1278,23 @@
         function handleImageUpload(event) {
             const file = event.target.files[0];
             if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showToast("画像ファイルを選択してください");
+                event.target.value = '';
+                return;
+            }
 
             const reader = new FileReader();
+            reader.onerror = function() {
+                showToast("画像の読み込みに失敗しました");
+                event.target.value = '';
+            };
             reader.onload = function(e) {
                 const img = new Image();
+                img.onerror = function() {
+                    showToast("対応していない、または破損した画像ファイルです");
+                    event.target.value = '';
+                };
                 img.onload = function() {
                     const canvas = document.createElement('canvas');
                     const MAX_WIDTH = 200;
@@ -1883,9 +1896,11 @@
             container.innerHTML = '';
             
             if (customSets.length >= 5) {
+                saveBtn.disabled = true;
                 saveBtn.classList.add('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
                 saveBtn.innerText = '登録上限(5/5)';
             } else {
+                saveBtn.disabled = false;
                 saveBtn.classList.remove('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
                 saveBtn.innerText = '+ 現在の選択を保存';
             }
@@ -2095,229 +2110,10 @@
             closeModalById('x-post-modal', 'x-post-modal-content');
         }
 
-        function closeSaveSetModal() {
-            const modal = document.getElementById('save-set-modal');
-            const modalContent = document.getElementById('save-set-modal-content');
-            modal.classList.add('opacity-0');
-            modalContent.classList.remove('scale-100');
-            modalContent.classList.add('scale-95');
-            setTimeout(() => {
-                modal.classList.add('hidden');
-            }, 300);
-        }
-
-        function executeSaveSet() {
-            const name = document.getElementById('set-name-input').value.trim();
-            if (!name) {
-                showToast("タイトルを入力してください");
-                return;
-            }
-            if (customSets.length >= 5) {
-                showToast("登録できるのは最大5つまでです");
-                closeSaveSetModal();
-                return;
-            }
-
-            const newSet = {
-                id: Date.now().toString(),
-                name: name,
-                profile: currentCharProfile,
-                variation: currentCharVariation,
-                season: currentCharSeason,
-                style: currentCharStyle,
-                suffix: currentCustomSuffix,
-                audio: defaultSelected.audio,
-                image: defaultSelected.image,
-                script: defaultSelected.script
-            };
-
-            customSets.push(newSet);
-            localStorage.setItem(CUSTOM_SETS_STORAGE_KEY, JSON.stringify(customSets));
-            
-            setActiveSet(newSet.id);
-            closeSaveSetModal();
-            showToast("セットを保存しました");
-        }
-
-        function applyCustomSet(setId) {
-            const set = customSets.find(s => s.id === setId);
-            if (!set) return;
-
-            const safeSet = {
-                audio: promptData.find(p => p.id === set.audio) ? set.audio : promptData.find(p => p.type === 'audio')?.id,
-                image: promptData.find(p => p.id === set.image) ? set.image : promptData.find(p => p.type === 'image')?.id,
-                script: promptData.find(p => p.id === set.script) ? set.script : promptData.find(p => p.type === 'script')?.id,
-                variation: set.variation || 'dynamic',
-                season: set.season || 'auto',
-                style: set.style || 'formal',
-                suffix: set.suffix || ''
-            };
-
-            currentCharProfile = set.profile || 'default';
-            const profileSelect = document.getElementById('char-profile');
-            if (profileSelect) profileSelect.value = currentCharProfile;
-            localStorage.setItem(PROFILE_STORAGE_KEY, currentCharProfile);
-
-            currentCharVariation = safeSet.variation;
-            const variationSelect = document.getElementById('char-variation');
-            if (variationSelect) variationSelect.value = currentCharVariation;
-            localStorage.setItem(VARIATION_STORAGE_KEY, currentCharVariation);
-
-            currentCharSeason = safeSet.season;
-            const seasonSelect = document.getElementById('char-season');
-            if (seasonSelect) seasonSelect.value = currentCharSeason;
-            localStorage.setItem(SEASON_STORAGE_KEY, currentCharSeason);
-
-            currentCharStyle = safeSet.style;
-            const styleSelect = document.getElementById('char-style');
-            if (styleSelect) styleSelect.value = currentCharStyle;
-            localStorage.setItem(STYLE_STORAGE_KEY, currentCharStyle);
-
-            currentCustomSuffix = safeSet.suffix;
-            const suffixInput = document.getElementById('custom-suffix');
-            if (suffixInput) suffixInput.value = currentCustomSuffix;
-            localStorage.setItem(SUFFIX_STORAGE_KEY, currentCustomSuffix);
-
-            defaultSelected.audio = safeSet.audio;
-            defaultSelected.image = safeSet.image;
-            defaultSelected.script = safeSet.script;
-            saveDefaults();
-
-            setActiveSet(setId);
-
-            renderDefaultPrompts();
-            renderContent();
-            updateDefaultButtonsState();
-            
-            showToast(`セット「${set.name}」を適用しました`);
-        }
-
-        function openDeleteSetModal(setId, setName) {
-            document.getElementById('delete-set-name').textContent = setName;
-            
-            const btn = document.getElementById('confirm-delete-set-btn');
-            btn.onclick = () => {
-                executeDeleteSet(setId);
-            };
-
-            const modal = document.getElementById('delete-set-modal');
-            const modalContent = document.getElementById('delete-set-modal-content');
-            modal.classList.remove('hidden');
-            setTimeout(() => {
-                modal.classList.remove('opacity-0');
-                modalContent.classList.remove('scale-95');
-                modalContent.classList.add('scale-100');
-            }, 10);
-        }
-
-        function closeDeleteSetModal() {
-            const modal = document.getElementById('delete-set-modal');
-            const modalContent = document.getElementById('delete-set-modal-content');
-            modal.classList.add('opacity-0');
-            modalContent.classList.remove('scale-100');
-            modalContent.classList.add('scale-95');
-            setTimeout(() => {
-                modal.classList.add('hidden');
-            }, 300);
-        }
-
-        function executeDeleteSet(setId) {
-            customSets = customSets.filter(s => s.id !== setId);
-            localStorage.setItem(CUSTOM_SETS_STORAGE_KEY, JSON.stringify(customSets));
-            
-            if (activeCustomSetId === setId) {
-                setActiveSet(null);
-            } else {
-                renderCustomSets();
-            }
-            
-            closeDeleteSetModal();
-            showToast("セットを削除しました");
-        }
-
-        function openManualModal() {
-            const modal = document.getElementById('manual-modal');
-            const modalContent = document.getElementById('manual-modal-content');
-            modal.classList.remove('hidden');
-            setTimeout(() => {
-                modal.classList.remove('opacity-0');
-                modalContent.classList.remove('scale-95');
-                modalContent.classList.add('scale-100');
-            }, 10);
-        }
-
-        function closeManualModal() {
-            const modal = document.getElementById('manual-modal');
-            const modalContent = document.getElementById('manual-modal-content');
-            modal.classList.add('opacity-0');
-            modalContent.classList.remove('scale-100');
-            modalContent.classList.add('scale-95');
-            setTimeout(() => {
-                modal.classList.add('hidden');
-            }, 300);
-        }
-
-        function openExtensionGuideModal() {
-            const modal = document.getElementById('extension-guide-modal');
-            const modalContent = document.getElementById('extension-guide-modal-content');
-            modal.classList.remove('hidden');
-            setTimeout(() => {
-                modal.classList.remove('opacity-0');
-                modalContent.classList.remove('scale-95');
-                modalContent.classList.add('scale-100');
-            }, 10);
-        }
-
-        function closeExtensionGuideModal() {
-            const modal = document.getElementById('extension-guide-modal');
-            const modalContent = document.getElementById('extension-guide-modal-content');
-            modal.classList.add('opacity-0');
-            modalContent.classList.remove('scale-100');
-            modalContent.classList.add('scale-95');
-            setTimeout(() => {
-                modal.classList.add('hidden');
-            }, 300);
-        }
-
-        // --- X投稿機能 ---
-        function openXPostModal() {
-            const modal = document.getElementById('x-post-modal');
-            const modalContent = document.getElementById('x-post-modal-content');
-            
-            // 日付の初期設定
-            const now = new Date();
-            const month = now.getMonth() + 1;
-            const day = now.getDate();
-            const dateInput = document.getElementById('x-input-date');
-            if (!dateInput.value) {
-                dateInput.value = `${month}月${day}日`;
-            }
-            
-            updateXPostPreview();
-
-            modal.classList.remove('hidden');
-            setTimeout(() => {
-                modal.classList.remove('opacity-0');
-                modalContent.classList.remove('scale-95');
-                modalContent.classList.add('scale-100');
-            }, 10);
-        }
-
-        function closeXPostModal() {
-            const modal = document.getElementById('x-post-modal');
-            const modalContent = document.getElementById('x-post-modal-content');
-            modal.classList.add('opacity-0');
-            modalContent.classList.remove('scale-100');
-            modalContent.classList.add('scale-95');
-            setTimeout(() => {
-                modal.classList.add('hidden');
-            }, 300);
-        }
-
         function updateXPostPreview() {
             const ministry = document.getElementById('x-input-ministry').value.trim();
-            const date = document.getElementById('x-input-date').value || '⚫月⚫日';
-            const meeting = document.getElementById('x-input-meeting').value || '会議名を入力';
+            const date = document.getElementById('x-input-date').value.trim() || '⚫月⚫日';
+            const meeting = document.getElementById('x-input-meeting').value.trim() || '会議名を入力';
             const video = document.getElementById('x-input-video').value.trim();
             const doc = document.getElementById('x-input-doc').value.trim() || '[資料のURLを入力]';
             const comic = document.getElementById('x-input-comic').value.trim();
@@ -2366,25 +2162,6 @@
             closeModalById('slide-modal', 'slide-modal-content');
         }
 
-            modal.classList.remove('hidden');
-            setTimeout(() => {
-                modal.classList.remove('opacity-0');
-                modalContent.classList.remove('scale-95');
-                modalContent.classList.add('scale-100');
-            }, 10);
-        }
-
-        function closeSlideModal() {
-            const modal = document.getElementById('slide-modal');
-            const modalContent = document.getElementById('slide-modal-content');
-            modal.classList.add('opacity-0');
-            modalContent.classList.remove('scale-100');
-            modalContent.classList.add('scale-95');
-            setTimeout(() => {
-                modal.classList.add('hidden');
-            }, 300);
-        }
-
         function updateSlidePreview() {
             const color = document.getElementById('slide-color').value.trim();
             const colorRule = color
@@ -2425,17 +2202,6 @@
             closeModalById('comic-modal', 'comic-modal-content');
         }
 
-        function closeComicModal() {
-            const modal = document.getElementById('comic-modal');
-            const modalContent = document.getElementById('comic-modal-content');
-            modal.classList.add('opacity-0');
-            modalContent.classList.remove('scale-100');
-            modalContent.classList.add('scale-95');
-            setTimeout(() => {
-                modal.classList.add('hidden');
-            }, 300);
-        }
-
         function getResolvedSeasonKey() {
             if (currentCharSeason !== 'auto') return currentCharSeason;
             const month = new Date().getMonth() + 1;
@@ -2462,12 +2228,221 @@
             const selectedScript = promptData.find(p => p.id === defaultSelected.script) || promptData.find(p => p.type === 'script');
             const hasRefImage = Boolean(safeStorageGet(REF_IMAGE_STORAGE_KEY));
             const trimmedSuffix = currentCustomSuffix.trim();
+
+            const resolvedSeason = getResolvedSeasonKey();
+            const seasonLabelsJa = {
+                spring: '春服',
+                summer: '夏服',
+                autumn: '秋服',
+                winter: '冬服',
+                none: '通年'
+            };
+            const styleLabelsJa = {
+                formal: 'フォーマル',
+                casual: 'カジュアル',
+                random: 'ランダム'
+            };
+            const variationLabelsJa = {
+                dynamic: '毎回新しい顔・動画内統一',
+                fixed: 'シリーズ固定キャラ'
+            };
+
+            const profileDetails = {
+                default: {
+                    shortJa: '指定なし（デフォルト）',
+                    ja: '親しみやすく温かみのある表情の進行役（左）と専門家（右）の2名',
+                    en: 'a host on the left and an expert on the right, both with gentle, warm, and approachable expressions',
+                    L: 'neutral',
+                    R: 'neutral'
+                },
+                patternA: {
+                    shortJa: 'パターンA（30代男性×50代男性）',
+                    ja: '30代男性の進行役（左）と50代ベテラン男性の専門家（右）。ともに親しみやすく落ち着いた表情',
+                    en: 'a Japanese male host in his 30s on the left and a veteran Japanese male expert in his 50s on the right, both with gentle and calm expressions',
+                    L: 'male',
+                    R: 'male'
+                },
+                patternB: {
+                    shortJa: 'パターンB（30代女性×40代男性）',
+                    ja: '30代女性の進行役（左）と40代男性の専門家（右）。ともに温かく親しみやすい表情',
+                    en: 'a Japanese female host in her 30s on the left and a Japanese male expert in his 40s on the right, both with warm and approachable expressions',
+                    L: 'female',
+                    R: 'male'
+                },
+                patternC: {
+                    shortJa: 'パターンC（40代男性×40代女性）',
+                    ja: '40代男性の進行役（左）と40代女性の専門家（右）。知的で先進的な印象の親しみやすい表情',
+                    en: 'a Japanese male host in his 40s on the left and a Japanese female expert in her 40s on the right, both with intelligent and approachable expressions',
+                    L: 'male',
+                    R: 'female'
+                },
+                patternD: {
+                    shortJa: 'パターンD（20代女性×40代男性）',
+                    ja: '20代の清楚な女性進行役（左）と40代の知的な学者風男性専門家（右）。上品で柔らかな表情',
+                    en: 'a neat Japanese female anchor-style host in her 20s on the left and an intellectual Japanese male scholar-style expert in his 40s on the right, both with gentle expressions',
+                    L: 'female',
+                    R: 'male'
+                },
+                patternE: {
+                    shortJa: 'パターンE（30代女性×50代白髪男性）',
+                    ja: '30代女性キャスター風進行役（左）と50代白髪の男性評論家風専門家（右）。誠実で親しみやすい表情',
+                    en: 'a Japanese female news caster in her 30s on the left and a Japanese male commentator in his 50s with grey hair on the right, both with sincere and approachable expressions',
+                    L: 'female',
+                    R: 'male'
+                },
+                patternF: {
+                    shortJa: 'パターンF（40代男性×30代女性）',
+                    ja: '40代の安定感ある男性進行役（左）と30代のモダンな女性専門家（右）。洗練された親しみやすい表情',
+                    en: 'a reliable Japanese male news caster in his 40s on the left and a modern Japanese female analyst in her 30s on the right, both with polished and approachable expressions',
+                    L: 'male',
+                    R: 'female'
+                }
+            };
+
+            const prof = profileDetails[currentCharProfile] || profileDetails.default;
+
+            // 服装の具体的な表現（日本語 / 英語）
+            const clothingJa = {
+                male: {
+                    formal: { spring: 'ライトグレーの春物スーツと水色ネクタイ', summer: 'ノーネクタイの爽やかな半袖クールビズシャツ', autumn: '落ち着いたアースカラーの秋物スーツ', winter: '厚手のチャコールグレー冬物ウールスーツ', none: 'ネイビーのビジネススーツ' },
+                    casual: { spring: '水色のコットンシャツにライトグレーの春物ニット', summer: 'ネイビーの涼しげな半袖リネンシャツ', autumn: '白インナーにオリーブブラウンの秋物オーバーシャツ', winter: '襟付きシャツに厚手のチャコール冬物カーディガン', none: '襟付きシャツに落ち着いたスマートカジュアルニット' },
+                    random: { spring: '春物スーツまたはきれいめ春カジュアル（全コマ同一衣装で固定）', summer: 'クールビズまたは涼しげな夏カジュアル（全コマ同一衣装で固定）', autumn: '秋物スーツまたは秋カジュアル（全コマ同一衣装で固定）', winter: '冬物ウールスーツまたは暖かい冬ニット（全コマ同一衣装で固定）', none: 'ビジネスフォーマルまたはスマートカジュアル（全コマ同一衣装で固定）' }
+                },
+                female: {
+                    formal: { spring: '白ブラウスにライトベージュの春物ジャケット', summer: '明るく清潔感のある半袖クールビズブラウス', autumn: '暖かみのあるブラウン系の秋物ジャケット', winter: '厚手のネイビー冬物ウールジャケット', none: '白ブラウスにネイビーのビジネスジャケット' },
+                    casual: { spring: '白ブラウスにライトベージュの春物カーディガン', summer: '軽やかな明るい色の半袖サマーブラウス', autumn: '温かみのあるベージュの秋物ニット', winter: 'クリーム色の暖かい冬物タートルネックニット', none: 'ブラウスにきれいめスマートカジュアルカーディガン' },
+                    random: { spring: '春物ジャケットまたはきれいめ春カジュアル（全コマ同一衣装で固定）', summer: 'クールビズブラウスまたは軽やかな夏カジュアル（全コマ同一衣装で固定）', autumn: '秋物ジャケットまたは秋ニット（全コマ同一衣装で固定）', winter: '冬物ウールジャケットまたは暖かい冬ニット（全コマ同一衣装で固定）', none: 'ビジネスフォーマルまたはスマートカジュアル（全コマ同一衣装で固定）' }
+                },
+                neutral: {
+                    formal: { spring: '明るい色合いの春物ビジネススーツ・ジャケット', summer: '涼しげな半袖クールビズのビジネス装い', autumn: '落ち着いたアースカラーの秋物ビジネス装い', winter: '厚手のウールスーツ・ジャケットの冬物ビジネス装い', none: '清潔感のある標準的なビジネススーツ・ジャケット' },
+                    casual: { spring: '軽やかな春物カーディガンやコットンシャツのきれいめカジュアル', summer: '涼しげな半袖リネンシャツやブラウスの夏カジュアル', autumn: '温かみのあるニットや秋物シャツのカジュアル装い', winter: '厚手のカーディガンやタートルネックニットの冬カジュアル', none: '親しみやすいきれいめスマートカジュアル' },
+                    random: { spring: '春物フォーマルまたはきれいめ春カジュアル（全コマ同一衣装で固定）', summer: '夏物クールビズまたは軽やかな夏カジュアル（全コマ同一衣装で固定）', autumn: '秋物ビジネスまたは秋カジュアル（全コマ同一衣装で固定）', winter: '冬物ビジネスまたは暖かい冬ニット（全コマ同一衣装で固定）', none: 'ビジネスフォーマルまたはスマートカジュアル（全コマ同一衣装で固定）' }
+                }
+            };
+
+            const clothingEn = {
+                male: {
+                    formal: { spring: 'a formal light grey spring business suit and light blue tie', summer: 'a formal light short-sleeve cool-biz dress shirt with no tie', autumn: 'a formal dark earth-tone autumn business suit', winter: 'a formal heavy charcoal winter wool business suit', none: 'a formal navy business suit' },
+                    casual: { spring: 'a casual light blue cotton shirt under a light grey spring knit sweater', summer: 'a casual navy short-sleeve linen shirt', autumn: 'a casual olive-brown autumn overshirt over a white inner shirt', winter: 'a casual thick charcoal winter wool cardigan over a collared shirt', none: 'a smart-casual knit sweater over a collared shirt' },
+                    random: { spring: 'a single spring outfit for men kept identical across all panels', summer: 'a single summer outfit for men kept identical across all panels', autumn: 'a single autumn outfit for men kept identical across all panels', winter: 'a single winter outfit for men kept identical across all panels', none: 'a single business or smart-casual outfit for men kept identical across all panels' }
+                },
+                female: {
+                    formal: { spring: 'a formal light beige spring blazer over a white blouse', summer: 'a formal light-colored short-sleeve cool-biz summer blouse', autumn: 'a formal warm brown autumn blazer', winter: 'a formal thick navy winter wool jacket', none: 'a formal navy business blazer over a white blouse' },
+                    casual: { spring: 'a casual light beige spring cardigan over a white blouse', summer: 'a casual breezy light-colored short-sleeve summer blouse', autumn: 'a casual cozy warm beige autumn knit sweater', winter: 'a casual warm cream winter turtleneck knit sweater', none: 'a smart-casual cardigan over a blouse' },
+                    random: { spring: 'a single spring outfit for women kept identical across all panels', summer: 'a single summer outfit for women kept identical across all panels', autumn: 'a single autumn outfit for women kept identical across all panels', winter: 'a single winter outfit for women kept identical across all panels', none: 'a single business or smart-casual outfit for women kept identical across all panels' }
+                },
+                neutral: {
+                    formal: { spring: 'formal spring business attire', summer: 'formal summer cool-biz attire', autumn: 'formal autumn earth-tone business attire', winter: 'formal winter wool business attire', none: 'formal business attire' },
+                    casual: { spring: 'neat spring smart-casual outfits', summer: 'relaxed summer casual outfits', autumn: 'cozy autumn casual knitwear', winter: 'warm winter casual knitwear', none: 'smart-casual everyday outfits' },
+                    random: { spring: 'consistent spring outfits kept identical across all panels', summer: 'consistent summer outfits kept identical across all panels', autumn: 'consistent autumn outfits kept identical across all panels', winter: 'consistent winter outfits kept identical across all panels', none: 'consistent business or casual outfits kept identical across all panels' }
+                }
+            };
+
+            const styleKey = clothingJa.male[currentCharStyle] ? currentCharStyle : 'formal';
+            const defaultPatternClothingJa = {
+                patternA: { L: 'ネイビーのスーツと水色ネクタイ', R: 'チャコールグレーのスーツと白シャツ' },
+                patternB: { L: 'ベージュのジャケットと白ブラウス', R: 'ダークブルーのスーツとえんじ色ネクタイ' },
+                patternC: { L: 'モダンなスリムフィットのグレースーツ', R: 'プロフェッショナルな黒のジャケット' },
+                patternD: { L: '清潔感のある白ブラウスとネイビースカート', R: '落ち着いたダークグレーのスーツ' },
+                patternE: { L: 'プロフェッショナルなネイビージャケット', R: 'クラシックな黒スーツ' },
+                patternF: { L: 'ダークネイビーのスーツと青ストライプネクタイ', R: '上品なベージュジャケットとシルクブラウス' }
+            };
+            const defaultPatternClothingEn = {
+                patternA: { L: 'a navy blue suit and a light blue tie', R: 'a charcoal grey suit and a white shirt' },
+                patternB: { L: 'a beige blazer and a white blouse', R: 'a dark blue suit and a maroon tie' },
+                patternC: { L: 'a modern slim-fit grey suit', R: 'a professional black blazer' },
+                patternD: { L: 'a neat white blouse and a navy skirt', R: 'a traditional dark grey suit' },
+                patternE: { L: 'a professional navy blazer', R: 'a classic black suit' },
+                patternF: { L: 'a dark navy suit and a striped blue tie', R: 'a stylish beige blazer and a silk blouse' }
+            };
+
+            let clothDescJa = '';
+            let clothDescEn = '';
+            if (prof.L === 'neutral') {
+                clothDescJa = clothingJa.neutral[styleKey][resolvedSeason];
+                clothDescEn = `both wearing ${clothingEn.neutral[styleKey][resolvedSeason]}`;
+            } else if (resolvedSeason === 'none' && styleKey === 'formal' && defaultPatternClothingJa[currentCharProfile]) {
+                const patJa = defaultPatternClothingJa[currentCharProfile];
+                const patEn = defaultPatternClothingEn[currentCharProfile];
+                clothDescJa = `進行役は「${patJa.L}」、専門家は「${patJa.R}」`;
+                clothDescEn = `the host wearing ${patEn.L} and the expert wearing ${patEn.R}`;
+            } else {
+                clothDescJa = `進行役は「${clothingJa[prof.L][styleKey][resolvedSeason]}」、専門家は「${clothingJa[prof.R][styleKey][resolvedSeason]}」`;
+                clothDescEn = `the host wearing ${clothingEn[prof.L][styleKey][resolvedSeason]} and the expert wearing ${clothingEn[prof.R][styleKey][resolvedSeason]}`;
+            }
+
+            // サマリーバッジを描画
+            const summaryContainer = document.getElementById('comic-sync-summary');
+            summaryContainer.innerHTML = '';
+            const badges = [
+                { label: `人物: ${prof.shortJa}`, active: syncChar },
+                { label: `服装: ${seasonLabelsJa[resolvedSeason]}×${styleLabelsJa[styleKey]}（${variationLabelsJa[currentCharVariation]}）`, active: syncChar },
+                { label: `音声: ${selectedAudio ? selectedAudio.title : '未選択'}`, active: syncAudio },
+                { label: `台本: ${selectedScript ? selectedScript.title : '未選択'}`, active: syncAudio },
+                { label: `画像: ${selectedImage ? selectedImage.title : '未選択'}`, active: syncImage },
+                { label: `拡張: ${trimmedSuffix ? '追記あり' : '追記なし'}${hasRefImage ? ' / ベース画像あり' : ''}`, active: syncExt }
+            ];
+            badges.forEach(b => {
+                const span = document.createElement('span');
+                span.className = b.active
+                    ? 'inline-block bg-white border border-orange-200 text-orange-800 px-2 py-0.5 rounded-full text-[11px] font-medium shadow-sm'
+                    : 'inline-block bg-slate-100 border border-slate-200 text-slate-400 px-2 py-0.5 rounded-full text-[11px] line-through';
+                span.textContent = b.label;
+                summaryContainer.appendChild(span);
+            });
+
+            // 構成・画風設定のテキスト
+            const formatMap = {
+                '4koma': {
+                    ja: '4コマ漫画形式（起・承・転・結の4コマ構成。スマホやSNSでも読みやすい縦並びまたは2×2グリッドレイアウト）',
+                    en: 'a 4-panel Japanese manga comic strip (Yonkoma, vertical or 2x2 grid layout, clear narrative flow: setup, development, twist/insight, conclusion)'
+                },
+                '1page': {
+                    ja: '1ページ完結の解説漫画形式（6〜8コマ構成。日本の漫画の読み順である右から左・上から下へ自然に視線が流れるコマ割り、縦長A4/B5比率）',
+                    en: 'a single-page Japanese educational manga (6 to 8 dynamic panels arranged in right-to-left, top-to-bottom reading order, vertical page layout)'
+                },
+                'multipage': {
+                    ja: '複数ページ構成の解説コミック（表紙＋本編2〜4ページ構成。各ページ5〜7コマで重要データや論点を段階的に深掘りする構成）',
+                    en: 'a multi-page Japanese policy explainer comic series (cover page plus 2-4 story pages, 5-7 panels per page with structured visual storytelling)'
+                },
+                'wide169': {
+                    ja: '横長ワイドコミック形式（16:9の横長キャンバスに4〜6コマを整理して配置。Web記事・スライド・サムネイル転用にも適したレイアウト）',
+                    en: 'a widescreen 16:9 horizontal explainer comic layout (4 to 6 cleanly organized panels designed for web articles and presentation slides)'
+                }
+            };
+
+            const artMap = {
+                'linked': {
+                    ja: (syncImage && selectedImage)
+                        ? `選択中の動画画像スタイル「${selectedImage.title}」（${selectedImage.desc}）の世界観・背景演出を活かし、読みやすい日本のカラー解説漫画テイストに落とし込むこと。`
+                        : '清潔感のあるモダンな日本のビジネス解説カラー漫画テイストにすること。',
+                    en: (syncImage && selectedImage)
+                        ? `Japanese full-color explainer manga illustration adapted from the "${selectedImage.title}" visual aesthetic (${selectedImage.desc}), integrating clean comic panel borders, expressive character acting, and policy data graphics.`
+                        : 'clean modern Japanese full-color business explainer manga style with crisp linework and clear panel borders.'
+                },
+                'business-color': {
+                    ja: '王道の日本のフルカラービジネス解説漫画スタイル（くっきりした線画、清潔感のある配色、信頼感のあるスタジオ・会議室やデータ図解の背景）。',
+                    en: 'classic Japanese full-color business explainer manga style with crisp ink linework, polished coloring, and structured policy charts in the background.'
+                },
+                'soft-color': {
+                    ja: '親しみやすく温かみのある柔らかなカラーコミック・水彩調タッチ（丸みのある優しい表情、専門用語を和らげる明るい背景表現）。',
+                    en: 'warm, approachable soft-colored Japanese comic illustration style with gentle watercolor-like shading and friendly, expressive characters.'
+                },
+                'mono-accent': {
+                    ja: 'Webメディア解説漫画風のモノクロ線画＋アクセントカラー（白黒の洗練された漫画表現に、重要な数字や強調ポイントだけ差し色を使用）。',
+                    en: 'modern Japanese editorial manga style in crisp black-and-white ink linework with a single clean accent color highlighting key data and charts.'
+                }
+            };
+
             // 動画画像プロンプトから背景・世界観のエッセンスを抽出（選択中の人物・服装設定と矛盾しないよう汎用人物描写を整理）
             let linkedImageExcerpt = '';
             if (syncImage && selectedImage) {
                 const genericCharRegex = /of a (?:live-action )?host and an expert with gentle, warm, and approachable facial expressions, (?:¥)?standing on the left and right respectively, engaging in a formal (?:policy )?discussion\./gi;
+                const charReplacement = syncChar
+                    ? 'featuring the two characters defined above in conversation.'
+                    : 'featuring two characters in conversation.';
                 linkedImageExcerpt = selectedImage.content
-                    .replace(genericCharRegex, 'featuring the two characters defined above in conversation.')
+                    .replace(genericCharRegex, charReplacement)
                     .replace(/Include a text logo "一般社団法人日本みらい研"[^.]*\./gi, '')
                     .replace(/Keep the bottom area of the image clean and unobtrusive\./gi, '')
                     .trim();
@@ -2565,7 +2540,7 @@
                     enParts.push(`${refLabel}: ${linkedImageExcerpt}`);
                 }
 
-                enParts.push('Include a clean text logo "一般社団法人日本みらい研" in the top right corner of the page/first panel.');
+                enParts.push('Include a clean text logo "一般社団法人日本みらい研" in the top right corner of the page/first panel. If any source document mentions "一般社団法人日本みらい研", naturally include the credit note "※本解説は一般社団法人日本みらい研の分析に基づいています" in the final panel or margin.');
 
                 if (syncExt) {
                     if (hasRefImage) {
@@ -2601,267 +2576,6 @@
 
         function closeImageDescModal() {
             closeModalById('image-desc-modal', 'image-desc-modal-content');
-        }
-            };
-
-            const prof = profileDetails[currentCharProfile] || profileDetails.default;
-
-            // 服装の具体的な表現（日本語 / 英語）
-            const clothingJa = {
-                male: {
-                    formal: { spring: 'ライトグレーの春物スーツと水色ネクタイ', summer: 'ノーネクタイの爽やかな半袖クールビズシャツ', autumn: '落ち着いたアースカラーの秋物スーツ', winter: '厚手のチャコールグレー冬物ウールスーツ', none: 'ネイビーのビジネススーツ' },
-                    casual: { spring: '水色のコットンシャツにライトグレーの春物ニット', summer: 'ネイビーの涼しげな半袖リネンシャツ', autumn: '白インナーにオリーブブラウンの秋物オーバーシャツ', winter: '襟付きシャツに厚手のチャコール冬物カーディガン', none: '襟付きシャツに落ち着いたスマートカジュアルニット' },
-                    random: { spring: '春物スーツまたはきれいめ春カジュアル（全コマ同一衣装で固定）', summer: 'クールビズまたは涼しげな夏カジュアル（全コマ同一衣装で固定）', autumn: '秋物スーツまたは秋カジュアル（全コマ同一衣装で固定）', winter: '冬物ウールスーツまたは暖かい冬ニット（全コマ同一衣装で固定）', none: 'ビジネスフォーマルまたはスマートカジュアル（全コマ同一衣装で固定）' }
-                },
-                female: {
-                    formal: { spring: '白ブラウスにライトベージュの春物ジャケット', summer: '明るく清潔感のある半袖クールビズブラウス', autumn: '暖かみのあるブラウン系の秋物ジャケット', winter: '厚手のネイビー冬物ウールジャケット', none: '白ブラウスにネイビーのビジネスジャケット' },
-                    casual: { spring: '白ブラウスにライトベージュの春物カーディガン', summer: '軽やかな明るい色の半袖サマーブラウス', autumn: '温かみのあるベージュの秋物ニット', winter: 'クリーム色の暖かい冬物タートルネックニット', none: 'ブラウスにきれいめスマートカジュアルカーディガン' },
-                    random: { spring: '春物ジャケットまたはきれいめ春カジュアル（全コマ同一衣装で固定）', summer: 'クールビズブラウスまたは軽やかな夏カジュアル（全コマ同一衣装で固定）', autumn: '秋物ジャケットまたは秋ニット（全コマ同一衣装で固定）', winter: '冬物ウールジャケットまたは暖かい冬ニット（全コマ同一衣装で固定）', none: 'ビジネスフォーマルまたはスマートカジュアル（全コマ同一衣装で固定）' }
-                },
-                neutral: {
-                    formal: { spring: '明るい色合いの春物ビジネススーツ・ジャケット', summer: '涼しげな半袖クールビズのビジネス装い', autumn: '落ち着いたアースカラーの秋物ビジネス装い', winter: '厚手のウールスーツ・ジャケットの冬物ビジネス装い', none: '清潔感のある標準的なビジネススーツ・ジャケット' },
-                    casual: { spring: '軽やかな春物カーディガンやコットンシャツのきれいめカジュアル', summer: '涼しげな半袖リネンシャツやブラウスの夏カジュアル', autumn: '温かみのあるニットや秋物シャツのカジュアル装い', winter: '厚手のカーディガンやタートルネックニットの冬カジュアル', none: '親しみやすいきれいめスマートカジュアル' },
-                    random: { spring: '春物フォーマルまたはきれいめ春カジュアル（全コマ同一衣装で固定）', summer: '夏物クールビズまたは軽やかな夏カジュアル（全コマ同一衣装で固定）', autumn: '秋物ビジネスまたは秋カジュアル（全コマ同一衣装で固定）', winter: '冬物ビジネスまたは暖かい冬ニット（全コマ同一衣装で固定）', none: 'ビジネスフォーマルまたはスマートカジュアル（全コマ同一衣装で固定）' }
-                }
-            };
-
-            const clothingEn = {
-                male: {
-                    formal: { spring: 'a formal light grey spring business suit and light blue tie', summer: 'a formal light short-sleeve cool-biz dress shirt with no tie', autumn: 'a formal dark earth-tone autumn business suit', winter: 'a formal heavy charcoal winter wool business suit', none: 'a formal navy business suit' },
-                    casual: { spring: 'a casual light blue cotton shirt under a light grey spring knit sweater', summer: 'a casual navy short-sleeve linen shirt', autumn: 'a casual olive-brown autumn overshirt over a white inner shirt', winter: 'a casual thick charcoal winter wool cardigan over a collared shirt', none: 'a smart-casual knit sweater over a collared shirt' },
-                    random: { spring: 'a single spring outfit for men kept identical across all panels', summer: 'a single summer outfit for men kept identical across all panels', autumn: 'a single autumn outfit for men kept identical across all panels', winter: 'a single winter outfit for men kept identical across all panels', none: 'a single business or smart-casual outfit for men kept identical across all panels' }
-                },
-                female: {
-                    formal: { spring: 'a formal light beige spring blazer over a white blouse', summer: 'a formal light-colored short-sleeve cool-biz summer blouse', autumn: 'a formal warm brown autumn blazer', winter: 'a formal thick navy winter wool jacket', none: 'a formal navy business blazer over a white blouse' },
-                    casual: { spring: 'a casual light beige spring cardigan over a white blouse', summer: 'a casual breezy light-colored short-sleeve summer blouse', autumn: 'a casual cozy warm beige autumn knit sweater', winter: 'a casual warm cream winter turtleneck knit sweater', none: 'a smart-casual cardigan over a blouse' },
-                    random: { spring: 'a single spring outfit for women kept identical across all panels', summer: 'a single summer outfit for women kept identical across all panels', autumn: 'a single autumn outfit for women kept identical across all panels', winter: 'a single winter outfit for women kept identical across all panels', none: 'a single business or smart-casual outfit for women kept identical across all panels' }
-                },
-                neutral: {
-                    formal: { spring: 'formal spring business attire', summer: 'formal summer cool-biz attire', autumn: 'formal autumn earth-tone business attire', winter: 'formal winter wool business attire', none: 'formal business attire' },
-                    casual: { spring: 'neat spring smart-casual outfits', summer: 'relaxed summer casual outfits', autumn: 'cozy autumn casual knitwear', winter: 'warm winter casual knitwear', none: 'smart-casual everyday outfits' },
-                    random: { spring: 'consistent spring outfits kept identical across all panels', summer: 'consistent summer outfits kept identical across all panels', autumn: 'consistent autumn outfits kept identical across all panels', winter: 'consistent winter outfits kept identical across all panels', none: 'consistent business or casual outfits kept identical across all panels' }
-                }
-            };
-
-            const styleKey = clothingJa.male[currentCharStyle] ? currentCharStyle : 'formal';
-            const clothDescJa = prof.L === 'neutral'
-                ? clothingJa.neutral[styleKey][resolvedSeason]
-                : `進行役は「${clothingJa[prof.L][styleKey][resolvedSeason]}」、専門家は「${clothingJa[prof.R][styleKey][resolvedSeason]}」`;
-            const clothDescEn = prof.L === 'neutral'
-                ? `both wearing ${clothingEn.neutral[styleKey][resolvedSeason]}`
-                : `the host wearing ${clothingEn[prof.L][styleKey][resolvedSeason]} and the expert wearing ${clothingEn[prof.R][styleKey][resolvedSeason]}`;
-
-            // サマリーバッジを描画
-            const summaryContainer = document.getElementById('comic-sync-summary');
-            summaryContainer.innerHTML = '';
-            const badges = [
-                { label: `人物: ${prof.shortJa}`, active: syncChar },
-                { label: `服装: ${seasonLabelsJa[resolvedSeason]}×${styleLabelsJa[styleKey]}（${variationLabelsJa[currentCharVariation]}）`, active: syncChar },
-                { label: `音声: ${selectedAudio ? selectedAudio.title : '未選択'}`, active: syncAudio },
-                { label: `台本: ${selectedScript ? selectedScript.title : '未選択'}`, active: syncAudio },
-                { label: `画像: ${selectedImage ? selectedImage.title : '未選択'}`, active: syncImage },
-                { label: `拡張: ${trimmedSuffix ? '追記あり' : '追記なし'}${hasRefImage ? ' / ベース画像あり' : ''}`, active: syncExt }
-            ];
-            badges.forEach(b => {
-                const span = document.createElement('span');
-                span.className = b.active
-                    ? 'inline-block bg-white border border-orange-200 text-orange-800 px-2 py-0.5 rounded-full text-[11px] font-medium shadow-sm'
-                    : 'inline-block bg-slate-100 border border-slate-200 text-slate-400 px-2 py-0.5 rounded-full text-[11px] line-through';
-                span.textContent = b.label;
-                summaryContainer.appendChild(span);
-            });
-
-            // 構成・画風設定のテキスト
-            const formatMap = {
-                '4koma': {
-                    ja: '4コマ漫画形式（起・承・転・結の4コマ構成。スマホやSNSでも読みやすい縦並びまたは2×2グリッドレイアウト）',
-                    en: 'a 4-panel Japanese manga comic strip (Yonkoma, vertical or 2x2 grid layout, clear narrative flow: setup, development, twist/insight, conclusion)'
-                },
-                '1page': {
-                    ja: '1ページ完結の解説漫画形式（6〜8コマ構成。日本の漫画の読み順である右から左・上から下へ自然に視線が流れるコマ割り、縦長A4/B5比率）',
-                    en: 'a single-page Japanese educational manga (6 to 8 dynamic panels arranged in right-to-left, top-to-bottom reading order, vertical page layout)'
-                },
-                'multipage': {
-                    ja: '複数ページ構成の解説コミック（表紙＋本編2〜4ページ構成。各ページ5〜7コマで重要データや論点を段階的に深掘りする構成）',
-                    en: 'a multi-page Japanese policy explainer comic series (cover page plus 2-4 story pages, 5-7 panels per page with structured visual storytelling)'
-                },
-                'wide169': {
-                    ja: '横長ワイドコミック形式（16:9の横長キャンバスに4〜6コマを整理して配置。Web記事・スライド・サムネイル転用にも適したレイアウト）',
-                    en: 'a widescreen 16:9 horizontal explainer comic layout (4 to 6 cleanly organized panels designed for web articles and presentation slides)'
-                }
-            };
-
-            const artMap = {
-                'linked': {
-                    ja: selectedImage
-                        ? `選択中の動画画像スタイル「${selectedImage.title}」（${selectedImage.desc}）の世界観・背景演出を活かし、読みやすい日本のカラー解説漫画テイストに落とし込むこと。`
-                        : '清潔感のあるモダンな日本のビジネス解説カラー漫画テイストにすること。',
-                    en: selectedImage
-                        ? `Japanese full-color explainer manga illustration adapted from the "${selectedImage.title}" visual aesthetic (${selectedImage.desc}), integrating clean comic panel borders, expressive character acting, and policy data graphics.`
-                        : 'clean modern Japanese full-color business explainer manga style with crisp linework and clear panel borders.'
-                },
-                'business-color': {
-                    ja: '王道の日本のフルカラービジネス解説漫画スタイル（くっきりした線画、清潔感のある配色、信頼感のあるスタジオ・会議室やデータ図解の背景）。',
-                    en: 'classic Japanese full-color business explainer manga style with crisp ink linework, polished coloring, and structured policy charts in the background.'
-                },
-                'soft-color': {
-                    ja: '親しみやすく温かみのある柔らかなカラーコミック・水彩調タッチ（丸みのある優しい表情、専門用語を和らげる明るい背景表現）。',
-                    en: 'warm, approachable soft-colored Japanese comic illustration style with gentle watercolor-like shading and friendly, expressive characters.'
-                },
-                'mono-accent': {
-                    ja: 'Webメディア解説漫画風のモノクロ線画＋アクセントカラー（白黒の洗練された漫画表現に、重要な数字や強調ポイントだけ差し色を使用）。',
-                    en: 'modern Japanese editorial manga style in crisp black-and-white ink linework with a single clean accent color highlighting key data and charts.'
-                }
-            };
-
-            // 動画画像プロンプトから背景・世界観のエッセンスを抽出（画像スタイル連動用）
-            let linkedImageExcerpt = '';
-            if (syncImage && selectedImage) {
-                linkedImageExcerpt = selectedImage.content
-                    .replace(/Include a text logo "一般社団法人日本みらい研"[^.]*\./gi, '')
-                    .replace(/Keep the bottom area of the image clean and unobtrusive\./gi, '')
-                    .trim();
-            }
-
-            let promptText = '';
-
-            if (outputLang === 'ja-full') {
-                const lines = [];
-                lines.push('提供されたすべてのソース資料の内容を網羅的に整理し、重要なポイントがひと目で理解できる「解説コミック（漫画）」を作成してください。');
-                lines.push('');
-                lines.push('【作業の進め方】');
-                lines.push('・まずコマ割り・セリフ・図解を含むネーム（ストーリー構成）を組み立てたうえで、そのまま続けてコミック画像の生成まで一貫して実行してください。');
-                lines.push('');
-                lines.push('【1. コミック形式・レイアウト】');
-                lines.push(`・形式: ${formatMap[format].ja}`);
-                lines.push('・文字・吹き出し: 日本語が文字化けしない視認性の高いゴシック体・漫画用フォントを使用し、セリフは短く簡潔にまとめること。');
-                lines.push('・視覚化: 重要な数値・仕組み・比較ポイントについては、コマ内に見やすいミニグラフ・図解・アイコンを適切に組み込むこと。');
-                lines.push('・クレジット表記: 1コマ目またはページ右上に「一般社団法人日本みらい研」のテキストロゴを崩れなく配置すること。また、読み込んだ資料に「一般社団法人日本みらい研」の記載がある場合は、最終コマの結びまたは欄外に「※本解説は一般社団法人日本みらい研の分析に基づいています」と自然に記載すること。');
-                lines.push(`・配色: ${baseColor ? `ベースカラーは「${baseColor}」系を基調とし、文字と吹き出しの可読性を高く保つこと。` : '読み込んだ資料のテーマや雰囲気に最適な配色を自動で選択し、視認性を高く保つこと。'}`);
-
-                if (syncChar) {
-                    const consistencyRule = currentCharVariation === 'fixed'
-                        ? 'シリーズ固定キャラクターとして、全コマ・全ページおよび別回を通して同一の顔立ち・髪型・服装（色・形・細部まで一切変更しない）を厳密に維持すること。'
-                        : '今回のコミックの最初から最後のコマまで、登場人物の顔立ち・髪型・服装（色・形・細部まで一切変更しない）を完全に統一し、コマ間で別人や別衣装にならないようにすること。';
-                    lines.push('');
-                    lines.push('【2. 登場人物・服装・一貫性ルール】');
-                    lines.push(`・キャラクター設定: ${prof.ja}`);
-                    lines.push(`・服装（${seasonLabelsJa[resolvedSeason]} × ${styleLabelsJa[styleKey]}）: ${clothDescJa}`);
-                    lines.push(`・一貫性: ${consistencyRule}`);
-                }
-
-                if (syncAudio) {
-                    lines.push('');
-                    lines.push('【3. ストーリー・セリフのトーン（音声・台本設定を反映）】');
-                    if (selectedAudio) {
-                        lines.push(`・解説トーン基準（音声概要）: 「${selectedAudio.title}」 — ${selectedAudio.desc}`);
-                    }
-                    if (selectedScript) {
-                        lines.push(`・対話スタイル基準（動画台本）: 「${selectedScript.title}」 — ${selectedScript.desc}`);
-                    }
-                    lines.push('・事実の厳守: 推測や外部知識は一切交えず、提供されたソース資料内の事実とデータのみに基づいて構成すること。');
-                    lines.push('・冒頭ルールの厳守: 1コマ目での自己紹介（「私は〇〇です」「進行役の〇〇です」等）や、相手の名前・役職呼び（「〇〇さん」「専門家さん」「キャスター」等）は一切入れず、いきなり本題のトピックや核心の問いかけから自然に物語をスタートさせること。');
-                }
-
-                lines.push('');
-                lines.push('【4. 画風・ビジュアル演出】');
-                lines.push(`・描画タッチ: ${artMap[artStyle].ja}`);
-                if (syncImage && selectedImage) {
-                    lines.push(`・背景・演出リファレンス（選択中の動画画像スタイル「${selectedImage.title}」より）:`);
-                    lines.push(`  ${linkedImageExcerpt}`);
-                }
-
-                if (syncExt && (trimmedSuffix || hasRefImage)) {
-                    lines.push('');
-                    lines.push('【5. 拡張設定・追加指定】');
-                    if (hasRefImage) {
-                        lines.push('・ベース画像参照: 別途添付するベース画像の人物の顔立ち・雰囲気を忠実にコミックキャラクターへ反映すること。');
-                    }
-                    if (trimmedSuffix) {
-                        lines.push(`・追加指示 / パラメータ: ${trimmedSuffix}`);
-                    }
-                }
-
-                promptText = lines.join('\n');
-            } else {
-                // 英語ビジュアル重視プロンプト
-                const enParts = [];
-                enParts.push(`Create ${formatMap[format].en} explaining the key points and data from the provided policy documents.`);
-                enParts.push(`Art style: ${artMap[artStyle].en}`);
-
-                if (baseColor) {
-                    enParts.push(`Color palette: Based on "${baseColor}" tones with high contrast and clear legibility for speech bubbles.`);
-                }
-
-                if (syncChar) {
-                    const enConsistency = currentCharVariation === 'fixed'
-                        ? 'Use the exact same consistent recurring characters with identical facial features, hairstyles, and the exact same clothing across every panel and the entire series, never changing outfits between panels.'
-                        : 'Maintain strict visual consistency from the first panel to the final panel: both characters must keep the exact same facial features, hairstyles, and exact same outfits (identical colors, styles, and details) across every single panel without ever changing clothes.';
-                    enParts.push(`Characters & Outfits: ${prof.en}, ${clothDescEn}. ${enConsistency}`);
-                }
-
-                if (syncAudio) {
-                    const toneHints = [];
-                    if (selectedAudio) toneHints.push(`Audio tone reference: "${selectedAudio.title}" (${selectedAudio.desc})`);
-                    if (selectedScript) toneHints.push(`Dialogue style reference: "${selectedScript.title}" (${selectedScript.desc})`);
-                    enParts.push(`Narrative & Dialogue: ${toneHints.join(' / ')}. Keep Japanese speech bubbles crisp, concise, and legible with clean Japanese gothic/manga font. Start directly with the main topic in panel 1 without any self-introductions or calling titles/names. Stick strictly to facts and data from the source documents, embedding clean mini-charts or diagrams inside panels where helpful.`);
-                }
-
-                if (syncImage && selectedImage && artStyle !== 'linked') {
-                    enParts.push(`Background & Atmosphere Reference ("${selectedImage.title}"): ${linkedImageExcerpt}`);
-                } else if (syncImage && selectedImage && artStyle === 'linked') {
-                    enParts.push(`Visual Reference Details: ${linkedImageExcerpt}`);
-                }
-
-                enParts.push('Include a clean text logo "一般社団法人日本みらい研" in the top right corner of the page/first panel.');
-
-                if (syncExt) {
-                    if (hasRefImage) {
-                        enParts.push('Faithfully reflect the facial features and likeness of the attached reference base image in the comic characters.');
-                    }
-                    if (trimmedSuffix) {
-                        enParts.push(trimmedSuffix);
-                    }
-                }
-
-                promptText = enParts.join('\n\n');
-            }
-
-            document.getElementById('comic-prompt-text').value = promptText;
-            if (showRefreshToast) {
-                showToast("現在の最新設定でコミックプロンプトを再生成しました");
-            }
-        }
-
-        function copyComicPrompt(btnElement) {
-            const text = document.getElementById('comic-prompt-text').value;
-            copyTextToClipboardWithBtn(text, btnElement, "コミック作成用プロンプトをコピーしました");
-        }
-
-        // --- 解説画像作成機能 ---
-        function openImageDescModal() {
-            const modal = document.getElementById('image-desc-modal');
-            const modalContent = document.getElementById('image-desc-modal-content');
-
-            if (!document.getElementById('image-desc-preview').value.trim()) {
-                updateImageDescPreview();
-            }
-
-            modal.classList.remove('hidden');
-            setTimeout(() => {
-                modal.classList.remove('opacity-0');
-                modalContent.classList.remove('scale-95');
-                modalContent.classList.add('scale-100');
-            }, 10);
-        }
-
-        function closeImageDescModal() {
-            const modal = document.getElementById('image-desc-modal');
-            const modalContent = document.getElementById('image-desc-modal-content');
-            modal.classList.add('opacity-0');
-            modalContent.classList.remove('scale-100');
-            modalContent.classList.add('scale-95');
-            setTimeout(() => { modal.classList.add('hidden'); }, 300);
         }
 
         function updateImageDescPreview() {
