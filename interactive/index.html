@@ -19,7 +19,7 @@
 <header><p>一般社団法人日本みらい研｜政策リサーチ</p><h1>政策ビジュアル解説</h1><p>左の一覧からデータを選択すると、右側に本文を表示します。</p></header>
 <main class="layout">
 <aside class="sidebar" aria-label="登録データ一覧"><div class="sidebar-top"><h2>登録データ一覧</h2><input class="search" id="search" type="search" placeholder="タイトル・概要を検索" aria-label="解説記事を検索"></div><nav id="items" class="items" aria-label="記事を選択"><div class="empty">読み込み中…</div></nav></aside>
-<section class="detail" aria-label="選択した記事"><div class="detail-head"><div><h2 id="detailTitle">記事を選択してください</h2><p class="detail-meta" id="detailMeta"></p></div><a id="detailLink" class="detail-link" hidden href="#" target="_blank" rel="noopener noreferrer">この記事を別ウィンドウで開く</a></div><div id="empty" class="empty">左の一覧から解説記事を選択してください。</div><iframe id="frame" class="frame" hidden sandbox="allow-scripts" referrerpolicy="no-referrer" title="政策ビジュアル解説本文"></iframe></section>
+<section class="detail" aria-label="選択した記事"><div class="detail-head"><div><h2 id="detailTitle">記事を選択してください</h2><p class="detail-meta" id="detailMeta"></p></div><a id="detailLink" class="detail-link" hidden href="#" target="_blank" rel="noopener noreferrer">この記事を別ウィンドウで開く</a></div><div id="empty" class="empty">左の一覧から解説記事を選択してください。</div><iframe id="frame" class="frame" hidden sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="政策ビジュアル解説本文"></iframe></section>
 </main>
 <script>
 (()=>{'use strict';
@@ -42,13 +42,21 @@ if(standaloneId){
   message($('empty'),'記事を読み込んでいます…');
   load('/page/'+encodeURIComponent(standaloneId)).then(data=>{
    document.title=(data.item?.title||'政策ビジュアル解説')+' | 日本みらい研';
-   $('empty').hidden=true;frame.hidden=false;frame.srcdoc=data.html||'';
+   $('empty').hidden=true;frame.hidden=false;frame.srcdoc=articleSrcdoc(data.html||'');
   }).catch(e=>message($('empty'),'記事を表示できません: '+(e.message||String(e)),true));
  }
  return;
 }
 
 async function load(path){const r=await fetch(API+path,{credentials:'omit'});const x=await r.json();if(!r.ok)throw Error(x.error||'取得に失敗しました');return x}
+/* srcdoc inherits the viewer's base URL, so href="#section" can recursively load
+   this viewer inside the iframe. Intercept internal anchors within the article. */
+function articleSrcdoc(html){
+ const code="(function(){document.addEventListener('click',function(e){var el=e.target;var a=el&&el.closest?el.closest('a[href]'):null;if(!a)return;var h=a.getAttribute('href');if(h&&h.charAt(0)==='#'){var id;try{id=decodeURIComponent(h.slice(1))}catch(_){id=h.slice(1)}var dest=id?document.getElementById(id):document.documentElement;if(!dest&&id){var byName=document.getElementsByName(id);dest=byName.length?byName[0]:null}if(dest){e.preventDefault();e.stopImmediatePropagation();dest.scrollIntoView({block:'start',behavior:'smooth'})}else{e.preventDefault()}}else if(h&&!a.hasAttribute('target')&&!/^(javascript:|data:)/i.test(h)){a.setAttribute('target','_blank');a.setAttribute('rel','noopener noreferrer')}},true)})();";
+ const tag='<scr'+'ipt>'+code+'</scr'+'ipt>';
+ return /<\\/body\\s*>/i.test(html)?html.replace(/<\\/body\\s*>/i,tag+'</body>'):html+tag;
+}
+
 function message(el,text,fail=false){el.replaceChildren();const div=document.createElement('div');div.className='empty'+(fail?' error':'');div.textContent=text;el.append(div)}
 function updateUrl(id){const u=new URL(location.href);if(id)u.searchParams.set('id',id);else u.searchParams.delete('id');history.pushState({id},'',u)}
 async function select(id,changeHistory=true){
@@ -63,7 +71,7 @@ async function select(id,changeHistory=true){
   $('detailTitle').textContent=data.item?.title||'政策ビジュアル解説';$('detailMeta').textContent=data.item?.published||'';
   $('detailLink').href='?standalone='+encodeURIComponent(id);$('detailLink').hidden=false;
   document.title=$('detailTitle').textContent+' | 政策ビジュアル解説';
-  $('empty').hidden=true;$('frame').hidden=false;$('frame').srcdoc=data.html||'';
+  $('empty').hidden=true;$('frame').hidden=false;$('frame').srcdoc=articleSrcdoc(data.html||'');
  }catch(e){if(seq!==requestNo)return;$('detailTitle').textContent='記事を表示できません';message($('empty'),e.message||String(e),true)}
 }
 function draw(){
