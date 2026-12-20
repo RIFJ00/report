@@ -6,13 +6,15 @@
     <title>世界の主要な勢力図の推移</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Leaflet CSS -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-    <!-- Leaflet JS -->
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- Leaflet CSS (cdnjs) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    <!-- Leaflet JS (cdnjs) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <!-- TopoJSON Client (実国境データ変換用) -->
+    <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
     <style>
         body { font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif; }
-        #map { height: 60vh; width: 100%; z-index: 0; }
+        #map { width: 100%; min-height: 250px; z-index: 0; background-color: #e2e8f0; }
         .slider-container { position: relative; width: 100%; padding-bottom: 20px; }
         .slider-thumb::-webkit-slider-thumb {
             -webkit-appearance: none;
@@ -27,9 +29,9 @@
         }
         .year-mark {
             position: absolute;
-            top: 20px;
+            top: 18px;
             transform: translateX(-50%);
-            font-size: 0.75rem;
+            font-size: 0.7rem;
             color: #6b7280;
             white-space: nowrap;
         }
@@ -37,68 +39,97 @@
             content: '|';
             display: block;
             text-align: center;
-            font-size: 0.6rem;
-            margin-bottom: 2px;
-            color: #d1d5db;
+            font-size: 0.55rem;
+            line-height: 1;
+            margin-bottom: 1px;
+            color: #cbd5e1;
         }
-        .legend-item { display: flex; align-items: center; margin-right: 12px; margin-bottom: 4px; }
-        .color-box { width: 12px; height: 12px; margin-right: 4px; border: 1px solid #fff; opacity: 0.6; }
+        .legend-item { display: inline-flex; align-items: center; gap: 4px; }
+        .color-box { width: 10px; height: 10px; border-radius: 9999px; border: 1px solid rgba(0,0,0,0.12); opacity: 0.85; flex-shrink: 0; }
         .leaflet-popup-content-wrapper { border-radius: 8px; padding: 0; }
         .leaflet-popup-content { margin: 0; width: 260px !important; }
+        .metric-btn-active { background-color: #2563eb; color: #ffffff; border-color: #2563eb; }
+        .color-btn-active { background-color: #4f46e5; color: #ffffff; border-color: #4f46e5; }
+        .scenario-btn-active-med { background-color: #059669; color: #ffffff; }
+        .scenario-btn-active-pess { background-color: #dc2626; color: #ffffff; }
+        .metric-tooltip {
+            background: rgba(15, 23, 42, 0.9);
+            color: #ffffff;
+            border: none;
+            border-radius: 6px;
+            padding: 4px 8px;
+            font-size: 12px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+        }
+        .metric-tooltip::before { display: none; }
     </style>
 </head>
 <body class="bg-gray-100 h-screen flex flex-col overflow-hidden">
 
     <!-- Header -->
-    <header class="bg-slate-800 text-white p-4 shadow-md z-10">
+    <header class="bg-slate-800 text-white px-4 py-2.5 shadow-md z-10 flex-shrink-0">
         <div class="container mx-auto flex justify-between items-center">
-            <h1 class="text-xl md:text-2xl font-bold">🌏 世界の主要な勢力図の推移</h1>
-            <button id="helpBtn" class="text-sm bg-slate-600 px-3 py-1 rounded hover:bg-slate-500">解説</button>
+            <h1 class="text-lg md:text-xl font-bold">🌏 世界の主要な勢力図の推移</h1>
+            <button id="helpBtn" class="text-xs md:text-sm bg-slate-600 px-3 py-1 rounded-md hover:bg-slate-500 transition">解説</button>
         </div>
     </header>
 
     <!-- Map Container -->
-    <div id="map" class="flex-grow border-b-4 border-slate-300"></div>
+    <div id="map" class="flex-1 w-full border-b-4 border-slate-300 relative">
+        <!-- 国境データ読み込みステータス -->
+        <div id="borderStatus" class="hidden absolute top-3 left-14 z-[1000] bg-white/90 backdrop-blur px-3 py-1.5 rounded-full shadow text-xs font-medium text-slate-700 border border-slate-200 pointer-events-none">
+            実国境データを読み込み中...
+        </div>
+        <!-- 人口・経済規模モード時の凡例＆ランキング -->
+        <div id="metricLegend" class="hidden absolute bottom-4 left-3 z-[1000] bg-white/95 backdrop-blur p-3 rounded-xl shadow-lg border border-slate-200 max-w-[230px] text-xs text-slate-700">
+            <div id="metricLegendTitle" class="font-bold text-slate-800 mb-1 flex items-center gap-1"></div>
+            <p class="text-[11px] text-slate-500 mb-2">円の面積が規模の大きさを表します</p>
+            <div id="metricLegendList" class="space-y-1"></div>
+        </div>
+    </div>
 
     <!-- Controls & Info Panel -->
-    <div class="bg-white p-4 shadow-lg z-20 h-[35vh] overflow-y-auto flex flex-col">
-        <div class="container mx-auto max-w-6xl flex-grow">
+    <div class="bg-white px-4 py-2.5 shadow-lg z-20 h-[31vh] min-h-[210px] flex-shrink-0 overflow-y-auto flex flex-col">
+        <div class="container mx-auto max-w-6xl flex-grow space-y-2.5">
             
-            <!-- Timeline Controls -->
-            <div class="mb-2">
-                <div class="flex justify-between items-end mb-4">
-                    <div>
-                        <span id="currentYearDisplay" class="text-4xl font-bold text-slate-800">1000 BC</span>
-                        <span id="jpEraDisplay" class="text-xl font-bold text-red-700 ml-2"></span>
+            <!-- Timeline Header & Slider -->
+            <div>
+                <div class="flex justify-between items-baseline mb-1 gap-2">
+                    <div class="flex items-baseline flex-wrap gap-2">
+                        <span id="currentYearDisplay" class="text-2xl md:text-3xl font-bold text-slate-800 tracking-tight">紀元前 3000年</span>
+                        <span id="jpEraDisplay" class="text-base md:text-lg font-bold text-red-700"></span>
+                        <span id="forecastBadge" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full"></span>
                     </div>
-                    <span id="eraNameDisplay" class="text-lg md:text-xl font-semibold text-slate-600 ml-4 text-right">古代</span>
+                    <span id="eraNameDisplay" class="text-sm md:text-base font-semibold text-slate-600 text-right truncate">世界四大文明の発祥</span>
                 </div>
                 
                 <div class="slider-container">
-                    <input type="range" id="yearSlider" min="0" max="100" value="0" step="0.1" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer z-10 relative">
+                    <input type="range" id="yearSlider" min="0" max="100" value="0" step="0.1" class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer z-10 relative">
                     
-                    <div class="year-mark" style="left: 0%">1000BC</div>
-                    <div class="year-mark" style="left: 11.7%">0</div>
-                    <div class="year-mark" style="left: 23.5%">1000</div>
-                    <div class="year-mark" style="left: 33%">1800</div>
-                    <div class="year-mark" style="left: 63%">1900</div>
-                    <div class="year-mark" style="left: 100%">2024</div>
+                    <div class="year-mark" style="left: 0%">3000BC</div>
+                    <div class="year-mark hidden sm:block" style="left: 12.5%">1000BC</div>
+                    <div class="year-mark" style="left: 18.75%">0</div>
+                    <div class="year-mark" style="left: 30%">1800</div>
+                    <div class="year-mark" style="left: 53.3%">1900</div>
+                    <div class="year-mark font-bold text-blue-600" style="left: 82.7%">2026</div>
+                    <div class="year-mark font-bold text-emerald-700" style="left: 100%">2100</div>
                 </div>
             </div>
 
-            <!-- Controls Row -->
-            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 gap-4 mt-6">
-                <div class="flex items-center space-x-2 shrink-0 flex-wrap">
-                    <button id="playPauseBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-full transition shadow flex items-center mr-2 mb-2 md:mb-0">
+            <!-- Compact Unified Control Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+                <!-- Playback Controls -->
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <button id="playPauseBtn" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-1.5 px-4 rounded-lg transition shadow-sm flex items-center">
                         <span id="playIcon">▶ 再生</span>
                     </button>
                     
-                    <select id="loopModeSelect" class="bg-gray-100 border border-gray-300 text-gray-700 py-1 px-2 rounded text-sm mr-2">
-                        <option value="loop">ループ再生</option>
-                        <option value="once">一回のみ</option>
+                    <select id="loopModeSelect" aria-label="再生モード" class="bg-white border border-slate-200 text-slate-700 py-1 px-2 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-blue-400">
+                        <option value="loop">ループ</option>
+                        <option value="once">1回のみ</option>
                     </select>
 
-                    <select id="speedSelect" class="bg-gray-100 border border-gray-300 text-gray-700 py-1 px-2 rounded text-sm">
+                    <select id="speedSelect" aria-label="再生速度" class="bg-white border border-slate-200 text-slate-700 py-1 px-2 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-blue-400">
                         <option value="50">最速</option>
                         <option value="100">速い</option>
                         <option value="200" selected>普通</option>
@@ -106,44 +137,55 @@
                     </select>
                 </div>
 
-                <!-- Legend -->
-                <div class="flex flex-wrap justify-end gap-y-2 max-w-2xl">
-                    <div class="legend-item"><div class="color-box bg-red-600"></div><span class="text-xs">日本</span></div>
-                    <div class="legend-item"><div class="color-box bg-yellow-500"></div><span class="text-xs">中国</span></div>
-                    <div class="legend-item"><div class="color-box bg-blue-600"></div><span class="text-xs">ロシア</span></div>
-                    <div class="legend-item"><div class="color-box bg-orange-500"></div><span class="text-xs">インド</span></div>
-                    <div class="legend-item"><div class="color-box bg-fuchsia-600"></div><span class="text-xs">イラン</span></div>
-                    <div class="legend-item"><div class="color-box bg-green-600"></div><span class="text-xs">トルコ</span></div>
-                    <div class="legend-item"><div class="color-box bg-purple-600"></div><span class="text-xs">伊/ローマ</span></div>
-                    <div class="legend-item"><div class="color-box bg-cyan-600"></div><span class="text-xs">エジプト</span></div>
-                    <!-- Europe -->
-                    <div class="legend-item"><div class="color-box" style="background:#000080"></div><span class="text-xs">英</span></div>
-                    <div class="legend-item"><div class="color-box" style="background:#0055ff"></div><span class="text-xs">仏</span></div>
-                    <div class="legend-item"><div class="color-box" style="background:#333333"></div><span class="text-xs">独</span></div>
-                    <div class="legend-item"><div class="color-box" style="background:#d97706"></div><span class="text-xs">西</span></div>
-                    <!-- Americas -->
-                    <div class="legend-item"><div class="color-box" style="background:#2563eb"></div><span class="text-xs">米国</span></div>
-                    <div class="legend-item"><div class="color-box" style="background:#15803d"></div><span class="text-xs">墨/アステカ</span></div>
-                    <div class="legend-item"><div class="color-box" style="background:#d97706"></div><span class="text-xs">インカ</span></div>
-                    <div class="legend-item"><div class="color-box" style="background:#84cc16"></div><span class="text-xs">ブラジル</span></div>
+                <!-- Mode Switchers -->
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <!-- 規模表示モード切替 -->
+                    <div class="inline-flex rounded-lg border border-slate-200 bg-white p-0.5" role="group" aria-label="規模表示切替">
+                        <button type="button" data-metric="none" class="metric-mode-btn metric-btn-active px-2 py-1 text-xs font-semibold rounded-md transition">領土</button>
+                        <button type="button" data-metric="pop" class="metric-mode-btn px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-slate-100 rounded-md transition">👥 人口</button>
+                        <button type="button" data-metric="gdp" class="metric-mode-btn px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-slate-100 rounded-md transition">💰 経済</button>
+                    </div>
+
+                    <!-- 色分けモード切替 -->
+                    <div class="inline-flex rounded-lg border border-slate-200 bg-white p-0.5" role="group" aria-label="色分けモード切替">
+                        <button type="button" data-colormode="country" class="color-mode-btn color-btn-active px-2 py-1 text-xs font-semibold rounded-md transition">国別</button>
+                        <button type="button" data-colormode="alliance" class="color-mode-btn px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-slate-100 rounded-md transition">🤝 同盟</button>
+                        <button type="button" data-colormode="regime" class="color-mode-btn px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-slate-100 rounded-md transition">⚖️ 民主・専制</button>
+                    </div>
+
+                    <!-- 将来推計シナリオ切替（2027年以降に適用） -->
+                    <div class="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5" role="group" aria-label="将来推計シナリオ切替" title="2027年〜2100年の人口・経済予測シナリオ">
+                        <span class="text-[11px] font-medium text-slate-400 px-1.5 hidden lg:inline">予測</span>
+                        <button type="button" data-scenario="medium" class="scenario-mode-btn scenario-btn-active-med px-2 py-1 text-xs font-semibold rounded-md transition">中位</button>
+                        <button type="button" data-scenario="pessimistic" class="scenario-mode-btn px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-slate-100 rounded-md transition">悲観</button>
+                    </div>
                 </div>
             </div>
 
-            <!-- Description Box -->
-            <div class="bg-slate-50 p-4 rounded-lg border border-slate-200">
-                <h3 class="font-bold text-gray-700 mb-1">歴史的背景</h3>
-                <p id="descriptionText" class="text-sm text-gray-600 leading-relaxed">
-                    紀元前1000年頃。各地で古代文明が形成される時期。
-                </p>
-                <!-- Era List Container -->
-                <div id="eraList" class="mt-3 pt-3 border-t border-gray-200 grid grid-cols-2 md:grid-cols-4 gap-2">
+            <!-- Compact Legend Strip -->
+            <div id="mapLegend" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11px] text-slate-600">
+                <!-- JSで現在のモードに合わせて描画 -->
+            </div>
+
+            <!-- Description Box (Collapsible Era Details) -->
+            <div class="bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+                <div class="flex items-start justify-between gap-2">
+                    <p id="descriptionText" class="text-xs md:text-sm text-slate-700 leading-relaxed">
+                        紀元前3000年頃。大河の流域で世界四大文明（メソポタミア・エジプト・インダス・黄河）が誕生。
+                    </p>
+                    <button type="button" id="toggleEraListBtn" class="shrink-0 text-[11px] font-semibold text-blue-600 hover:text-blue-800 bg-white border border-slate-200 px-2 py-0.5 rounded-md transition">
+                        各国詳細 ▾
+                    </button>
+                </div>
+                <!-- Era List Container (デフォルト折りたたみでスッキリ表示) -->
+                <div id="eraList" class="hidden mt-2 pt-2 border-t border-slate-200 grid grid-cols-2 md:grid-cols-4 gap-1.5">
                     <!-- JS will insert era chips here -->
                 </div>
             </div>
         </div>
 
         <!-- Footer -->
-        <div class="mt-6 pt-4 border-t border-gray-200 text-center text-xs text-gray-500 pb-2">
+        <div class="mt-2 pt-2 border-t border-slate-100 text-center text-[11px] text-gray-400">
             作成: 一般社団法人日本みらい研
         </div>
     </div>
@@ -157,6 +199,9 @@
                 <ul class="list-disc pl-5 space-y-1">
                     <li>スライダー操作で歴史的な勢力の推移を確認できます。</li>
                     <li>地図上の領域をクリックすると、当時の国名や詳細が表示されます。</li>
+                    <li>「人口規模」「経済規模」を選択すると、各勢力の推計規模を円の大きさで比較できます（歴史推計データに基づく概算値）。</li>
+                    <li>「色分け」ボタンで<strong>「同盟・同志国」</strong>や<strong>「民主・専制」</strong>を選択すると、選択中のみ時代ごとの陣営・政治体制で色分け表示に切り替わります。</li>
+                    <li>2026年以降は現在の国境線を維持したまま、2100年までの将来予測を<strong>「中位推計」</strong>（標準シナリオ）と<strong>「悲観推計」</strong>（少子化加速・低成長シナリオ）で切り替えて確認できます。</li>
                     <li>日本については元号・時代区分も表示されます。</li>
                     <li>地図をドラッグすると、アメリカ大陸や南米の様子も確認できます。</li>
                 </ul>
@@ -183,11 +228,14 @@
             fr: { color: '#0055ff', name: 'フランス' }, 
             de: { color: '#333333', name: 'ドイツ' },   
             es: { color: '#d97706', name: 'スペイン' },
+            pt: { color: '#059669', name: 'ポルトガル' },
             // Americas
             us: { color: '#2563eb', name: 'アメリカ合衆国' }, // US Blue
-            mx: { color: '#15803d', name: 'メキシコ' }, // Dark Green (Aztec/Mexico)
-            ic: { color: '#d97706', name: 'インカ' }, // Same as Spain (Gold/Amber)
-            br: { color: '#84cc16', name: 'ブラジル' } // Lime Green
+            mx: { color: '#15803d', name: 'メキシコ・中米（マヤ/アステカ）' }, // Dark Green
+            ic: { color: '#b45309', name: 'アンデス諸国（旧インカ）' }, // Andes Amber
+            br: { color: '#84cc16', name: 'ブラジル' }, // Lime Green
+            // Africa
+            af: { color: '#0d9488', name: 'アフリカ（エチオピア/西・南ア等）' } // Teal
         };
 
         // Zone Names
@@ -198,13 +246,29 @@
             in_north: "北インド", in_south: "南インド", in_pakistan: "インダス川流域",
             tr_anatolia: "アナトリア", tr_balkans: "バルカン", tr_levant: "レバント",
             it_italy: "イタリア半島", it_europe_w: "西ヨーロッパ", it_med_e: "地中海沿岸",
-            eg_core: "エジプト", eg_sinai: "シナイ半島",
+            eg_core: "エジプト（ナイル川流域）", eg_sinai: "シナイ半島",
             ir_iran: "イラン高原", ir_meso: "メソポタミア", ir_arabia: "アラビア半島",
-            uk_britain: "グレートブリテン島", fr_france: "フランス", de_germany: "ドイツ（中欧）", es_spain: "イベリア半島",
+            uk_britain: "グレートブリテン島", fr_france: "フランス", de_germany: "ドイツ（中欧）", es_spain: "イベリア半島（スペイン）", pt_portugal: "ポルトガル",
             // Americas
-            na_east: "北米東海岸（13植民地）", na_midwest: "北米中西部（ルイジアナ）", na_west: "北米西海岸",
-            mx_core: "メキシコ高原",
-            sa_andes: "アンデス地域（インカ）", sa_north: "南米北部（グラン・コロンビア）", sa_east: "南米東部（ブラジル）", sa_south: "南米南部（ラ・プラタ）"
+            na_east: "北米東海岸（13植民地）", na_south: "アメリカ南部（テキサス・フロリダ等）", na_midwest: "北米中西部（ルイジアナ）", na_west: "北米西海岸・西部", na_hawaii: "ハワイ諸島",
+            na_canada: "カナダ（旧ヌーベルフランス／英領北米）",
+            na_caribbean: "カリブ海諸島（旧スペイン領キューバ等）",
+            mx_core: "メキシコ高原（旧アステカ・マヤ北部）",
+            mx_maya: "中米・マヤ地域（現グアテマラ・ベリーズ・ホンジュラス等）",
+            sa_andes: "アンデス地域（旧インカ／現ペルー・ボリビア・エクアドル）", sa_north: "南米北部（グラン・コロンビア）", sa_east: "南米東部（ブラジル）", sa_south: "南米南部（ラ・プラタ）",
+            // Asia / Oceania Colonies
+            oc_aus: "オーストラリア・ニュージーランド（旧英領オセアニア）",
+            se_indochina: "インドシナ半島（旧仏領：ベトナム・ラオス・カンボジア）",
+            se_philippines: "フィリピン（旧スペイン領→米領）",
+            se_uk_malaya: "ビルマ・マレー地域（旧英領：ミャンマー・マレーシア）",
+            // Africa
+            af_ethiopia: "エチオピア・アフリカの角（旧アクスム王国）",
+            af_west: "西アフリカ（旧ガーナ・マリ・ソンガイ帝国／旧仏領西アフリカ等）",
+            af_south: "南部アフリカ（旧英領南アフリカ・ボツワナ・ジンバブエ等）",
+            af_maghreb: "北アフリカ・マグレブ（旧仏領アルジェリア・モロッコ・チュニジア）",
+            af_east_uk: "東アフリカ（旧英領スーダン・ケニア・タンザニア等）",
+            af_pt: "アンゴラ・モザンビーク（旧ポルトガル領アフリカ）",
+            af_madagascar: "マダガスカル（旧仏領）"
         };
 
         // ZONES Definition (Simplified Polygons)
@@ -221,10 +285,11 @@
             cn_manchuria: [[53.5, 120.0], [53.0, 125.0], [50.0, 128.0], [48.0, 135.0], [42.5, 131.0], [40.0, 124.0], [40.0, 120.0], [42.0, 117.0], [45.0, 118.0], [50.0, 116.0]],
             cn_mongolia: [[50.0, 90.0], [52.0, 100.0], [50.0, 115.0], [45.0, 118.0], [40.0, 115.0], [38.0, 105.0], [40.0, 95.0], [42.0, 90.0]],
             cn_tibet: [[36.0, 78.0], [36.0, 95.0], [34.0, 102.0], [30.0, 100.0], [28.0, 98.0], [27.0, 88.0], [28.0, 82.0]],
-            ru_europe: [[70.0, 40.0], [60.0, 60.0], [50.0, 55.0], [45.0, 48.0], [44.0, 40.0], [45.0, 30.0], [50.0, 25.0], [60.0, 28.0], [68.0, 32.0]],
+            cn_taiwan: [[25.3, 121.5], [25.0, 122.0], [22.0, 121.0], [22.0, 120.0], [24.0, 120.0]],
+            ru_europe: [[70.0, 32.0], [72.0, 45.0], [76.0, 55.0], [70.0, 60.0], [60.0, 60.0], [50.0, 55.0], [45.0, 48.0], [44.0, 40.0], [45.0, 30.0], [50.0, 25.0], [60.0, 28.0], [68.0, 32.0]],
             ru_expansion_w: [[70.0, 32.0], [60.0, 30.0], [55.0, 20.0], [50.0, 18.0], [48.0, 24.0], [55.0, 30.0]],
-            ru_siberia_w: [[75.0, 60.0], [75.0, 90.0], [55.0, 90.0], [50.0, 80.0], [50.0, 60.0], [60.0, 60.0]],
-            ru_siberia_e: [[75.0, 90.0], [70.0, 170.0], [60.0, 170.0], [50.0, 140.0], [52.0, 120.0], [50.0, 100.0], [55.0, 90.0]],
+            ru_siberia_w: [[70.0, 60.0], [77.0, 65.0], [77.0, 90.0], [55.0, 90.0], [50.0, 80.0], [50.0, 60.0], [60.0, 60.0]],
+            ru_siberia_e: [[77.0, 90.0], [78.0, 105.0], [74.0, 135.0], [71.0, 178.0], [60.0, 170.0], [50.0, 140.0], [52.0, 120.0], [50.0, 100.0], [55.0, 90.0]],
             ru_central_asia: [[50.0, 50.0], [50.0, 80.0], [42.0, 75.0], [38.0, 70.0], [36.0, 60.0], [40.0, 50.0]],
             ru_alaska: [[71.0, -156.0], [70.0, -140.0], [60.0, -139.0], [54.0, -130.0], [52.0, -170.0], [60.0, -165.0]],
             ru_manchuria_outer: [[54.0, 135.0], [55.0, 140.0], [50.0, 141.0], [42.5, 131.0], [48.0, 130.0]],
@@ -246,16 +311,37 @@
             fr_france: [[51.0, 2.0], [49.0, 8.0], [44.0, 7.5], [42.5, 3.0], [43.5, -1.5], [48.5, -4.5]],
             de_germany: [[54.5, 9.0], [54.0, 14.0], [50.0, 16.0], [47.5, 13.0], [47.5, 7.5], [51.0, 6.0]], 
             es_spain: [[43.5, -9.0], [43.5, -2.0], [42.5, 3.0], [36.0, -5.5], [37.0, -9.0]],
+            pt_portugal: [[42.1, -8.8], [41.8, -6.5], [37.0, -7.4], [37.0, -9.0]],
 
             // --- AMERICAS ZONES ---
-            na_east: [[45.0, -85.0], [45.0, -70.0], [30.0, -80.0], [30.0, -88.0]], // 13 Colonies area
-            na_midwest: [[49.0, -100.0], [49.0, -85.0], [30.0, -88.0], [30.0, -95.0]], // Louisiana area
-            na_west: [[49.0, -125.0], [49.0, -100.0], [32.0, -100.0], [32.0, -117.0]], // West Coast
+            na_east: [[45.0, -85.0], [45.0, -70.0], [30.0, -80.0], [30.0, -85.0]], // 13 Colonies area
+            na_south: [[36.5, -104.0], [36.5, -85.0], [30.0, -85.0], [25.0, -80.0], [26.0, -97.0], [31.0, -104.0]], // South / Texas / Florida
+            na_midwest: [[49.0, -104.0], [49.0, -85.0], [36.5, -85.0], [36.5, -104.0]], // Louisiana / Midwest area
+            na_west: [[49.0, -125.0], [49.0, -104.0], [32.0, -104.0], [32.0, -117.0]], // West Coast
+            na_hawaii: [[22.5, -160.5], [22.5, -154.5], [18.8, -154.5], [18.8, -160.5]], // Hawaii
+            na_canada: [[68.0, -140.0], [68.0, -60.0], [45.0, -60.0], [49.0, -125.0]], // Canada
+            na_caribbean: [[23.2, -85.0], [20.5, -68.0], [17.5, -70.0], [19.5, -84.0]], // Caribbean
             mx_core: [[32.0, -115.0], [30.0, -95.0], [20.0, -90.0], [15.0, -92.0], [20.0, -105.0]], // Mexico
+            mx_maya: [[21.5, -90.5], [18.0, -87.5], [15.0, -83.5], [13.0, -88.0], [14.5, -92.2]], // Central America / Maya core
             sa_andes: [[10.0, -75.0], [0.0, -70.0], [-20.0, -65.0], [-20.0, -75.0], [0.0, -80.0]], // Inca/Peru
             sa_north: [[12.0, -75.0], [5.0, -55.0], [0.0, -50.0], [0.0, -70.0]], // Gran Colombia / North
             sa_east: [[0.0, -50.0], [-10.0, -35.0], [-30.0, -50.0], [-20.0, -60.0]], // Brazil
-            sa_south: [[-20.0, -70.0], [-20.0, -55.0], [-55.0, -65.0], [-50.0, -75.0]] // Argentina/Chile
+            sa_south: [[-20.0, -70.0], [-20.0, -55.0], [-55.0, -65.0], [-50.0, -75.0]], // Argentina/Chile
+
+            // --- ASIA / OCEANIA COLONIES ---
+            oc_aus: [[-11.0, 113.0], [-11.0, 154.0], [-39.0, 154.0], [-35.0, 114.0]], // Australia
+            se_indochina: [[23.0, 102.0], [21.5, 108.0], [9.0, 109.0], [10.0, 103.0]], // Indochina
+            se_philippines: [[19.0, 119.5], [19.0, 126.5], [5.5, 126.5], [5.5, 119.5]], // Philippines
+            se_uk_malaya: [[27.0, 92.5], [27.0, 101.0], [1.5, 104.5], [1.5, 97.0]], // Burma & Malaya
+
+            // --- AFRICA ZONES ---
+            af_ethiopia: [[15.0, 36.0], [15.0, 43.0], [5.0, 48.0], [3.5, 36.0], [9.0, 33.0]], // Ethiopia / Horn of Africa
+            af_west: [[20.0, -16.0], [20.0, 14.0], [5.0, 14.0], [5.0, -10.0], [12.0, -17.0]], // West Africa (Mali, Nigeria, Ghana etc.)
+            af_south: [[-16.0, 12.0], [-16.0, 35.0], [-35.0, 28.0], [-34.5, 18.0]], // Southern Africa (South Africa, etc.)
+            af_maghreb: [[36.5, -10.0], [37.0, 11.5], [20.0, 11.5], [21.0, -13.0]], // Maghreb
+            af_east_uk: [[22.0, 24.0], [22.0, 40.0], [-11.0, 40.5], [-11.0, 29.0]], // British East Africa & Sudan
+            af_pt: [[-6.0, 12.0], [-11.0, 40.0], [-26.0, 33.0], [-18.0, 12.0]], // Angola & Mozambique
+            af_madagascar: [[-12.0, 49.0], [-25.5, 47.0], [-25.0, 43.5], [-13.0, 48.0]] // Madagascar
         };
 
         // Japanese Era Calculator
@@ -276,315 +362,670 @@
             if (year < 1926) return "大正";
             if (year < 1989) return "昭和";
             if (year < 2019) return "平成";
-            return "令和";
+            if (year <= 2026) return "令和";
+            return "将来推計";
+        }
+
+        // US Era Calculator (アメリカの時代区分)
+        function getUsEra(year) {
+            if (year < 1607) return "先住民時代";
+            if (year < 1776) return "植民地時代";
+            if (year < 1815) return "建国期";
+            if (year < 1861) return "西部開拓・膨張期";
+            if (year < 1877) return "南北戦争・再建期";
+            if (year < 1900) return "金ぴか時代";
+            if (year < 1920) return "革新主義・帝国主義";
+            if (year < 1929) return "狂騒の20年代";
+            if (year < 1941) return "大恐慌・ニューディール";
+            if (year < 1946) return "第二次世界大戦";
+            if (year < 1991) return "冷戦・超大国期";
+            return "ポスト冷戦・現代";
+        }
+
+        // Turkey Era Calculator (トルコの時代区分)
+        function getTurkeyEra(year) {
+            if (year < -1180) return "ヒッタイト帝国・古代アナトリア期";
+            if (year < 395) return "古代アナトリア・ローマ期";
+            if (year < 1071) return "ビザンツ帝国期";
+            if (year < 1299) return "セルジューク朝期";
+            if (year < 1683) return "オスマン帝国（拡大・最盛期）";
+            if (year < 1839) return "オスマン帝国（停滞期）";
+            if (year < 1923) return "オスマン帝国（近代化・末期）";
+            if (year < 1950) return "トルコ共和国（建国・世俗化期）";
+            if (year < 1991) return "トルコ共和国（冷戦・NATO期）";
+            return "トルコ共和国（現代）";
+        }
+
+        // Andes / Inca Era Calculator (アンデス・旧インカ地域の時代区分)
+        function getAndesEra(year) {
+            if (year < 1200) return "プレ・インカ期（チャビン・ワリ・ティワナク等）";
+            if (year < 1533) return "インカ帝国（タワンティンスユ）";
+            if (year < 1824) return "スペイン領ペルー副王領";
+            if (year < 1950) return "ペルー・ボリビア・エクアドル独立期";
+            return "現代アンデス諸国（ペルー・ボリビア・エクアドル等）";
+        }
+
+        // Mexico / Maya Era Calculator (メキシコ・マヤ地域の時代区分)
+        function getMayaMexicoEra(year) {
+            if (year < 250) return "オルメカ・マヤ先古典期";
+            if (year < 900) return "マヤ古典期・テオティワカン文明";
+            if (year < 1325) return "マヤ後古典期・トルテカ文明";
+            if (year < 1521) return "アステカ帝国・マヤ諸都市";
+            if (year < 1821) return "スペイン領ヌエバ・エスパーニャ";
+            if (year < 1950) return "メキシコ・中米諸国（グアテマラ等）独立期";
+            return "現代メキシコ・中米諸国（グアテマラ・ベリーズ等）";
+        }
+
+        // Egypt Era Calculator (エジプトの時代区分)
+        function getEgyptEra(year) {
+            if (year < -2686) return "古代エジプト（初期王朝期・上下統一）";
+            if (year < -2181) return "古代エジプト（古王国・ピラミッド時代）";
+            if (year < -1650) return "古代エジプト（中王国時代）";
+            if (year < -1070) return "古代エジプト（新王国・最盛期）";
+            if (year < -332) return "古代エジプト（第3中間期・末期王朝）";
+            if (year < -30) return "プトレマイオス朝エジプト";
+            if (year < 641) return "ローマ・ビザンツ帝国属州";
+            if (year < 1250) return "イスラム王朝期（ファーティマ・アイユーブ朝等）";
+            if (year < 1517) return "マムルーク朝";
+            if (year < 1805) return "オスマン帝国領エジプト";
+            if (year < 1922) return "ムハンマド・アリー朝・英保護国期";
+            if (year < 1953) return "エジプト王国";
+            if (year < 1981) return "エジプト共和国（ナセル・サダト期）";
+            return "エジプト・アラブ共和国（現代）";
+        }
+
+        // Sub-Saharan Africa Era Calculator (アフリカの時代区分)
+        function getAfricaEra(year) {
+            if (year < 700) return "古代王国期（クシュ・アクスム王国）";
+            if (year < 1600) return "西アフリカ諸帝国（ガーナ・マリ・ソンガイ）＆エチオピア";
+            if (year < 1880) return "諸王国・交易期（欧州進出前夜）";
+            if (year < 1960) return "アフリカ分割・植民地期（エチオピア独立維持）";
+            if (year < 1994) return "アフリカの年・独立＆冷戦期";
+            return "現代アフリカ（アフリカ連合・人口急増期）";
+        }
+
+        // Portugal Era Calculator (ポルトガルの時代区分)
+        function getPortugalEra(year) {
+            if (year < 1143) return "イベリア・レコンキスタ期";
+            if (year < 1580) return "ポルトガル王国（大航海時代・海上帝国）";
+            if (year < 1640) return "イベリア連合期（スペインと同君連合）";
+            if (year < 1822) return "ポルトガル帝国（ブラジル植民地期）";
+            if (year < 1910) return "ポルトガル王国（アフリカ植民地経営期）";
+            if (year < 1974) return "共和政・エスタド・ノヴォ（植民地帝国末期）";
+            return "ポルトガル共和国（EU加盟・現代）";
         }
 
         // Timeline Data with New Powers
         const TIMELINE = [
             {
+                year: -3000,
+                era: "紀元前3000年: 世界四大文明の発祥",
+                desc: "【世界四大文明】メソポタミア・エジプト・インダス・黄河（長江）の大河流域で農耕・都市・文字が生まれ、人類の文明が幕を開ける。",
+                jp: [], cn: ['cn_core'], ru: [], in: ['in_pakistan'], tr: [], it: [], eg: ['eg_core', 'eg_sinai'], ir: ['ir_meso'],
+                uk: [], fr: [], de: [], es: [], pt: [], us: [], mx: [], ic: [], br: [], af: [],
+                details: {
+                    ir: { name: "メソポタミア文明（シュメール）", text: "チグリス・ユーフラテス川流域でウル・ウルクなど都市国家が成立。楔形文字や太陰暦が誕生。" },
+                    eg: { name: "エジプト文明（初期王朝）", text: "ナイル川の恵みのもと上下エジプトが統一。ヒエログリフ（象形文字）と太陽暦が成立。" },
+                    in: { name: "インダス文明（初期ハラッパー期）", text: "インダス川流域で初期の農耕都市社会が形成。のちの計画都市モヘンジョダロの礎となる。" },
+                    cn: { name: "黄河・長江文明（新石器後期）", text: "黄河流域（仰韶・竜山文化）や長江流域（良渚文化）で農耕と初期の城壁集落が発展。" }
+                }
+            },
+            {
+                year: -2000,
+                era: "紀元前2000年: 四大文明の成熟",
+                desc: "【四大文明の繁栄】インダス文明が最盛期を迎え、エジプトは中王国、メソポタミアはバビロニア前夜、中国は夏王朝の時代へ。",
+                jp: [], cn: ['cn_core'], ru: [], in: ['in_pakistan'], tr: [], it: [], eg: ['eg_core', 'eg_sinai'], ir: ['ir_meso', 'ir_iran'],
+                uk: [], fr: [], de: [], es: [], pt: [], us: [], mx: [], ic: [], br: [], af: [],
+                details: {
+                    ir: { name: "メソポタミア（ウル第3王朝〜バビロニア）", text: "アッカド・ウル第3王朝を経てバビロン第1王朝へ。法典や青銅器文化が高度化。" },
+                    eg: { name: "エジプト中王国", text: "古王国（ギザのピラミッド建設）後の混乱を経てテーベを中心に再統一。" },
+                    in: { name: "インダス文明（最盛期）", text: "モヘンジョダロやハラッパーで整然とした計画都市・下水網・インダス文字が栄え、メソポタミアと交易。" },
+                    cn: { name: "夏（二里頭文化）", text: "黄河中流域で青銅器文明と中国最古の王朝とされる夏王朝の時代へ。" }
+                }
+            },
+            {
+                year: -1500,
+                era: "紀元前1500年: 殷・新王国・ヒッタイト",
+                desc: "【青銅器から鉄器へ】中国では甲骨文字の殷王朝、オリエントではエジプト新王国と鉄器を持つヒッタイトが覇権を争う。",
+                jp: [], cn: ['cn_core'], ru: [], in: ['in_pakistan', 'in_north'], tr: ['tr_anatolia'], it: [], eg: ['eg_core', 'eg_sinai', 'tr_levant'], ir: ['ir_meso', 'ir_iran'],
+                uk: [], fr: [], de: [], es: [], pt: [], us: [], mx: [], ic: [], br: [], af: ['af_ethiopia'],
+                details: {
+                    cn: { name: "殷（商）", text: "黄河流域を支配。甲骨文字（漢字の原型）と高度な青銅器文明を確立。" },
+                    eg: { name: "エジプト新王国", text: "トトメス3世やツタンカーメンの時代。シリア・パレスチナへ進出し最大版図を築く。" },
+                    tr: { name: "ヒッタイト帝国", text: "アナトリア高原を拠点に、世界最古級の鉄製武器と戦車でオリエントの強国へ。" },
+                    in: { name: "ヴェーダ時代（アーリア人進出）", text: "インダス文明衰退後、北インド（ガンジス流域）へ農耕とヴェーダ文化が拡大。" },
+                    ir: { name: "カッシート朝バビロン・エラム", text: "メソポタミアとイラン高原で交易・文化が継承される。" }
+                }
+            },
+            {
                 year: -1000,
                 era: "紀元前1000年: 古代",
-                desc: "【古代】地中海やオリエントで文明が栄える。アメリカ大陸ではオルメカ文明。",
-                jp: [], cn: ['cn_core'], ru: [], in: ['in_north'], tr: [], it: [], eg: ['eg_core', 'eg_sinai'], ir: [],
-                uk: [], fr: [], de: [], es: [], us: [], mx: [], ic: [], br: [],
+                desc: "【古代】中国は西周、インドは後期ヴェーダ時代。中米ではオルメカ文明、アフリカではクシュ王国が栄える。",
+                jp: [], cn: ['cn_core'], ru: [], in: ['in_north', 'in_pakistan'], tr: ['tr_anatolia'], it: [], eg: ['eg_core', 'eg_sinai'], ir: ['ir_meso', 'ir_iran'],
+                uk: [], fr: [], de: [], es: [], pt: [], us: [], mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: [], af: ['af_ethiopia'],
                 details: {
-                    cn: { name: "西周", text: "鎬京を首都とし、封建制による統治。" },
-                    eg: { name: "エジプト第3中間期", text: "王権弱体化。" },
-                    mx: { name: "オルメカ文明", text: "メソアメリカ最古の文明。" }
+                    cn: { name: "西周", text: "鎬京を首都とし、封建制による統治が行われた。" },
+                    in: { name: "後期ヴェーダ時代", text: "ガンジス川流域へ農耕・都市国家が拡大。" },
+                    eg: { name: "エジプト第3中間期", text: "新王国滅亡後、王権弱体化と分立の時代へ。" },
+                    ir: { name: "アッシリア・エラム", text: "メソポタミア北部でアッシリアが台頭し始める。" },
+                    mx: { name: "オルメカ文明・マヤ先古典期", text: "メソアメリカ最古の文明。巨石人頭像で知られる。" },
+                    ic: { name: "チャビン文化（プレ・インカ）", text: "アンデス高地で広域的な宗教・交易文化が形成。" },
+                    af: { name: "クシュ王国・ダァマト王国", text: "ナイル上流（ヌビア）とエチオピア高原で古代王国が発展。" }
                 }
             },
             {
                 year: -500,
-                era: "紀元前500年: 春秋戦国",
-                desc: "【春秋戦国】諸子百家が活躍。ペルシャ帝国拡大。",
-                jp: [], cn: ['cn_core'], ru: [], in: ['in_pakistan'], tr: [], 
-                it: ['it_italy'], eg: [], 
+                era: "紀元前500年: 春秋戦国・ペルシャ帝国",
+                desc: "【古代帝国】アケメネス朝ペルシャがオリエントを統一。中国は春秋戦国、イタリアではローマ共和国が成立。",
+                jp: [], cn: ['cn_core'], ru: [], in: ['in_north', 'in_pakistan'], tr: [],
+                it: ['it_italy'], eg: [],
                 ir: ['ir_iran', 'ir_meso', 'ir_arabia', 'tr_anatolia', 'tr_levant', 'eg_core', 'eg_sinai'],
-                uk: [], fr: [], de: [], es: [], us: [], mx: [], ic: [], br: [],
+                uk: [], fr: [], de: [], es: [], pt: [], us: [], mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: [], af: ['af_ethiopia'],
                 details: {
-                    cn: { name: "春秋戦国時代", text: "周王室が衰微。" },
-                    ir: { name: "アケメネス朝ペルシャ", text: "オリエント統一。" },
-                    it: { name: "ローマ共和国", text: "都市国家としての発展。" }
+                    cn: { name: "春秋戦国時代", text: "周王室が衰微し諸侯が覇を競う。孔子ら諸子百家が活躍。" },
+                    ir: { name: "アケメネス朝ペルシャ", text: "ダレイオス1世の時代。エジプトからインダス川に至る大帝国を築く。" },
+                    in: { name: "十六大国時代（マガダ国等）", text: "仏教（釈迦）やジャイナ教が誕生し、北インドで都市国家が発展。" },
+                    it: { name: "ローマ共和国", text: "紀元前509年に王政を廃し共和政を樹立。イタリア半島で勢力を拡大。" },
+                    mx: { name: "マヤ先古典期・サポテカ文明", text: "モンテ・アルバンなど祭祀都市が建設される。" }
                 }
             },
             {
                 year: -221,
-                era: "紀元前221年: 秦・漢",
-                desc: "【秦】始皇帝が中国初の中央集権的統一帝国を樹立。",
-                jp: [], cn: ['cn_core'], ru: [], in: ['in_north'], tr: [], 
-                it: ['it_italy', 'it_med_e', 'es_spain'], 
-                eg: ['eg_core', 'eg_sinai', 'tr_levant'], 
+                era: "紀元前221年: 秦・マウリヤ朝・ローマ",
+                desc: "【統一帝国の時代】始皇帝が中国を初統一。インドはマウリヤ朝、エジプトはプトレマイオス朝、地中海ではローマが拡大。",
+                jp: [], cn: ['cn_core'], ru: [], in: ['in_north', 'in_south', 'in_pakistan'], tr: ['tr_anatolia'],
+                it: ['it_italy', 'it_med_e', 'es_spain'],
+                eg: ['eg_core', 'eg_sinai', 'tr_levant'],
                 ir: ['ir_iran', 'ir_meso'],
-                uk: [], fr: [], de: [], es: [], us: [], mx: [], ic: [], br: [],
+                uk: [], fr: [], de: [], es: [], pt: [], us: [], mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: [], af: ['af_ethiopia'],
                 details: {
-                    cn: { name: "秦", text: "始皇帝による統一。" },
-                    it: { name: "ローマ共和国", text: "地中海覇権の確立。" },
-                    ir: { name: "パルティア", text: "騎馬民族国家。" }
+                    cn: { name: "秦", text: "始皇帝による中国初の中央集権統一帝国。万里の長城建設・度量衡の統一。" },
+                    in: { name: "マウリヤ朝", text: "アショーカ王によるインド初の広域統一後、仏教がアジア各地へ広まる。" },
+                    it: { name: "ローマ共和国", text: "ポエニ戦争を経て西地中海の覇権を確立。" },
+                    eg: { name: "プトレマイオス朝エジプト", text: "アレクサンドリアを中心にヘレニズム文化が花開く。" },
+                    ir: { name: "パルティア（アルサケス朝）", text: "セレウコス朝から自立し、イラン高原・メソポタミアで勢力拡大。" }
+                }
+            },
+            {
+                year: 1,
+                era: "1年: 漢・ローマ帝国成立",
+                desc: "【東西二大帝国】ローマでアウグストゥスが帝政を開始。中国は前漢末期、日本では弥生時代の小国が漢と通交。",
+                jp: ['jp_main'], cn: ['cn_core', 'cn_extended_w', 'cn_manchuria'], ru: [], in: ['in_north', 'in_south', 'in_pakistan'],
+                tr: ['tr_anatolia', 'tr_levant'],
+                it: ['it_italy', 'it_europe_w', 'it_med_e', 'eg_core', 'eg_sinai', 'fr_france', 'es_spain', 'pt_portugal', 'tr_balkans'],
+                eg: [], ir: ['ir_iran', 'ir_meso'],
+                uk: [], fr: [], de: [], es: [], pt: [], us: [], mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: [], af: ['af_ethiopia'],
+                details: {
+                    it: { name: "ローマ帝国（元首政開始）", text: "アウグストゥスが帝政を樹立し、エジプトを属州化。「パクス・ロマーナ」の幕開け。" },
+                    cn: { name: "前漢末〜新・後漢へ", text: "武帝による西域進出後、シルクロード交易の基盤が整う。" },
+                    ir: { name: "パルティア帝国", text: "ローマと漢を結ぶ中継貿易で繁栄し、ローマとユーフラテス川で対峙。" },
+                    jp: { name: "倭（弥生時代）", text: "『漢書』地理志に百余国の記述。水稲農耕と金属器が普及。" },
+                    mx: { name: "テオティワカン・マヤ先古典期後期", text: "太陽のピラミッド建設が始まるなど都市化が進展。" }
                 }
             },
             {
                 year: 100,
                 era: "100年: 後漢・ローマ",
-                desc: "【後漢】光武帝による再興。シルクロード貿易が活発化。",
+                desc: "【後漢】シルクロード貿易が活発化。東アフリカではアクスム王国が紅海交易で台頭。",
                 jp: ['jp_main'], cn: ['cn_core', 'cn_extended_w', 'cn_manchuria'], ru: [], in: ['in_north'], 
                 tr: ['tr_anatolia', 'tr_levant'], 
-                it: ['it_italy', 'it_europe_w', 'it_med_e', 'eg_core', 'eg_sinai', 'uk_britain', 'fr_france', 'es_spain', 'tr_balkans'], 
+                it: ['it_italy', 'it_europe_w', 'it_med_e', 'eg_core', 'eg_sinai', 'uk_britain', 'fr_france', 'es_spain', 'pt_portugal', 'tr_balkans'], 
                 eg: [], ir: ['ir_iran', 'ir_meso'],
-                uk: [], fr: [], de: [], es: [], us: [], mx: ['mx_core'], ic: [], br: [],
+                uk: [], fr: [], de: [], es: [], pt: [], us: [], mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: [], af: ['af_ethiopia'],
                 details: {
                     cn: { name: "後漢", text: "儒教の国教化が進む。" },
-                    it: { name: "ローマ帝国", text: "五賢帝時代。最大版図。" },
+                    it: { name: "ローマ帝国", text: "五賢帝時代。エジプトを穀倉地帯として支配。" },
                     jp: { name: "倭（弥生）", text: "小国家分立。" },
-                    mx: { name: "テオティワカン文明", text: "メキシコ高原の巨大都市国家。" }
+                    mx: { name: "テオティワカン・マヤ前期", text: "メキシコ高原の巨大都市とマヤ低地都市が成長。" },
+                    af: { name: "アクスム王国", text: "エチオピア北部で興隆し、ローマやインドと紅海交易を展開。" }
                 }
             },
             {
                 year: 250,
                 era: "250年: 三国時代",
-                desc: "【三国時代】魏・呉・蜀が鼎立。日本では邪馬台国。",
+                desc: "【三国時代】魏・呉・蜀が鼎立。中米ではマヤ文明（古典期）が開花。",
                 jp: ['jp_main'], cn: ['cn_core', 'cn_manchuria'], 
                 ru: [], in: ['in_north'], tr: ['tr_anatolia'], 
-                it: ['it_italy', 'it_europe_w', 'it_med_e', 'eg_core', 'eg_sinai', 'uk_britain', 'fr_france', 'es_spain', 'tr_balkans'], 
+                it: ['it_italy', 'it_europe_w', 'it_med_e', 'eg_core', 'eg_sinai', 'uk_britain', 'fr_france', 'es_spain', 'pt_portugal', 'tr_balkans'], 
                 eg: [], ir: ['ir_iran', 'ir_meso'], 
-                uk: [], fr: [], de: [], es: [], us: [], mx: ['mx_core'], ic: [], br: [],
+                uk: [], fr: [], de: [], es: [], pt: [], us: [], mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: [], af: ['af_ethiopia'],
                 details: {
                     cn: { name: "三国時代（魏・呉・蜀）", text: "群雄割拠の乱世。" },
                     jp: { name: "倭（邪馬台国）", text: "卑弥呼の時代。" },
-                    mx: { name: "マヤ文明（古典期）", text: "都市国家の繁栄。" }
+                    mx: { name: "マヤ文明（古典期）", text: "ティカルやパレンケなど都市国家が繁栄し、文字・暦・天文学が高度化。" },
+                    af: { name: "アクスム王国", text: "アフリカ東部の強国として金貨を発行。" }
                 }
             },
             {
                 year: 400,
                 era: "400年: 五胡十六国",
-                desc: "【五胡十六国・東晋】北方の混乱と江南への漢民族移動。",
+                desc: "【五胡十六国・東晋】北方の混乱。西アフリカではガーナ王国の原型が形成。",
                 jp: ['jp_main'], cn: ['cn_core'], 
                 ru: [], in: ['in_north'], tr: ['tr_anatolia'], 
                 it: ['it_italy', 'it_med_e', 'eg_core', 'eg_sinai'], 
                 ir: ['ir_iran', 'ir_meso'],
-                uk: [], fr: ['fr_france'], de: ['de_germany'], es: ['es_spain'],
-                eg: [], us: [], mx: ['mx_core'], ic: [], br: [],
+                uk: [], fr: ['fr_france'], de: ['de_germany'], es: ['es_spain', 'pt_portugal'], pt: [],
+                eg: [], us: [], mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: [], af: ['af_ethiopia', 'af_west'],
                 details: {
                     cn: { name: "五胡十六国 / 東晋", text: "南北分裂期。" },
                     jp: { name: "大和王権（古墳）", text: "倭の五王。" },
-                    it: { name: "ローマ帝国（東西分裂）", text: "ゲルマン民族の大移動。" }
+                    it: { name: "ローマ帝国（東西分裂）", text: "ゲルマン民族の大移動。" },
+                    mx: { name: "マヤ文明（古典期最盛）", text: "グアテマラ・ユカタン半島を中心に密林都市が隆盛。" },
+                    af: { name: "アクスム王国・初期ガーナ", text: "エチオピアでキリスト教が国教化。西アフリカでサハラ交易が始動。" }
                 }
             },
             {
                 year: 600,
                 era: "600年: 隋・唐初期",
-                desc: "【隋】長い分裂を経て中国を再統一。大運河を建設。",
+                desc: "【隋】長い分裂を経て中国を再統一。アンデスではワリ・ティワナク文化が栄える。",
                 jp: ['jp_main'], cn: ['cn_core', 'cn_extended_w', 'cn_manchuria'], ru: [], in: ['in_north'], 
                 tr: ['tr_anatolia'], 
                 it: ['it_italy', 'eg_core', 'eg_sinai', 'it_med_e'], 
-                fr: ['fr_france', 'de_germany'], es: ['es_spain'], 
-                uk: [], eg: [], ir: ['ir_iran', 'ir_meso'], us: [], mx: ['mx_core'], ic: ['sa_andes'], br: [],
+                fr: ['fr_france', 'de_germany'], es: ['es_spain', 'pt_portugal'], pt: [],
+                uk: [], eg: [], ir: ['ir_iran', 'ir_meso'], us: [], mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: [], af: ['af_ethiopia', 'af_west'],
                 details: {
                     cn: { name: "隋", text: "文帝による統一。" },
                     jp: { name: "飛鳥時代", text: "聖徳太子、遣隋使。" },
                     fr: { name: "フランク王国", text: "メロヴィング朝。" },
-                    ic: { name: "アンデス文明", text: "ワリ文化、ティワナク文化など。" }
+                    mx: { name: "マヤ文明（古典期）", text: "コパンやカラクムルなど諸都市が覇権を争う。" },
+                    ic: { name: "ワリ・ティワナク文化", text: "インカ帝国の礎となったアンデス広域文明。" },
+                    af: { name: "ガーナ王国・アクスム", text: "西アフリカで金と岩塩のサハラ縦断交易が活発化。" }
                 }
             },
             {
                 year: 750,
                 era: "750年: 唐・イスラム",
-                desc: "【唐】国際色豊かな文化が花開く。イスラム帝国との接触。",
+                desc: "【唐・アッバース朝】エジプト・北アフリカ・イベリア半島はイスラム圏へ。西アフリカではガーナ王国が繁栄。",
                 jp: ['jp_main'], cn: ['cn_core', 'cn_extended_w', 'cn_manchuria', 'cn_mongolia'], ru: [], in: ['in_north'], tr: ['tr_anatolia'], 
                 it: ['it_italy'], 
                 fr: ['fr_france', 'de_germany', 'it_europe_w'], 
-                ir: ['ir_iran', 'ir_meso', 'ir_arabia', 'tr_levant', 'eg_core', 'eg_sinai', 'es_spain'], 
-                uk: [], eg: [], es: [], us: [], mx: ['mx_core'], ic: ['sa_andes'], br: [],
+                ir: ['ir_iran', 'ir_meso', 'ir_arabia', 'tr_levant', 'eg_core', 'eg_sinai', 'af_maghreb', 'es_spain', 'pt_portugal'], 
+                uk: [], eg: [], es: [], pt: [], us: [], mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: [], af: ['af_ethiopia', 'af_west'],
                 details: {
                     cn: { name: "唐（盛唐）", text: "玄宗皇帝の時代。" },
-                    ir: { name: "アッバース朝", text: "イスラム黄金時代。" },
-                    jp: { name: "奈良時代", text: "天平文化。" }
+                    ir: { name: "アッバース朝・後ウマイヤ朝", text: "エジプト・北アフリカ・イベリア半島までイスラム圏が拡大。" },
+                    jp: { name: "奈良時代", text: "天平文化。" },
+                    af: { name: "ガーナ王国", text: "「黄金の国」と呼ばれ、イスラム世界とのサハラ交易で繁栄。" }
                 }
             },
             {
                 year: 1050,
                 era: "1050年: 宋（北宋）",
-                desc: "【北宋】文治主義による統治。経済・技術が発展。",
+                desc: "【北宋】経済・技術が発展。エジプトはファーティマ朝、ユカタン半島ではマヤ後古典期。",
                 jp: ['jp_main'], cn: ['cn_core'], 
                 ru: ['ru_europe'], in: ['in_north'], tr: ['tr_anatolia', 'ir_meso'], 
                 it: ['it_italy'], 
                 fr: ['fr_france'], de: ['de_germany', 'it_italy'], 
                 uk: ['uk_britain'], 
                 eg: ['eg_core', 'eg_sinai', 'tr_levant'], 
-                ir: ['ir_iran'], es: ['es_spain'], 
-                us: [], mx: ['mx_core'], ic: ['sa_andes'], br: [],
+                ir: ['ir_iran'], es: ['es_spain'], pt: [],
+                us: [], mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: [], af: ['af_ethiopia', 'af_west'],
                 details: {
                     cn: { name: "北宋", text: "北方に遼・西夏が対峙。" },
                     jp: { name: "平安時代", text: "国風文化。" },
+                    eg: { name: "ファーティマ朝", text: "カイロを建設し、地中海・紅海交易の拠点となる。" },
                     tr: { name: "セルジューク朝", text: "中東を席巻。" },
-                    mx: { name: "トルテカ文明", text: "メキシコ中央高原。" }
+                    mx: { name: "トルテカ・マヤ後古典期", text: "古典期マヤ都市の衰退後、ユカタン半島のチチェン・イッツァが繁栄。" }
                 }
             },
             {
                 year: 1280,
-                era: "1280年: 元・アステカ",
-                desc: "【元】モンゴル帝国が中国全土を支配。メキシコではアステカ台頭。",
+                era: "1280年: 元・マリ・アステカ",
+                desc: "【元・マムルーク朝・マリ帝国】イベリアではポルトガル王国が確立。西アフリカではマリ帝国が台頭。",
                 jp: ['jp_main'], cn: ['cn_core', 'cn_extended_w', 'cn_manchuria', 'cn_mongolia', 'cn_tibet'], ru: ['ru_europe'], 
                 in: ['in_north'], tr: ['tr_anatolia'], it: ['it_italy'],
                 eg: ['eg_core', 'eg_sinai', 'tr_levant'], ir: ['ir_iran', 'ir_meso'],
-                uk: ['uk_britain'], fr: ['fr_france'], de: ['de_germany'], es: ['es_spain'],
-                us: [], mx: ['mx_core'], ic: ['sa_andes'], br: [],
+                uk: ['uk_britain'], fr: ['fr_france'], de: ['de_germany'], es: ['es_spain'], pt: ['pt_portugal'],
+                us: [], mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: [], af: ['af_ethiopia', 'af_west', 'af_south'],
                 details: {
                     cn: { name: "元", text: "フビライ・ハン。" },
                     jp: { name: "鎌倉時代", text: "元寇。" },
-                    mx: { name: "アステカ帝国", text: "テノチティトラン建設。" },
-                    ic: { name: "インカ帝国", text: "クスコ王国時代。" }
+                    pt: { name: "ポルトガル王国", text: "レコンキスタを完了し、ヨーロッパ最古級の国境を確立。" },
+                    eg: { name: "マムルーク朝", text: "アイン・ジャールートの戦いでモンゴル軍を撃退し、カイロがイスラム世界の中心に。" },
+                    tr: { name: "ルーム・セルジューク朝末期", text: "アナトリアに諸侯国が分立し、オスマン帝国建国の前夜。" },
+                    mx: { name: "アステカ・マヤ諸都市", text: "メキシコ中央高原でアステカ台頭。ユカタンではマヤパンが中心。" },
+                    ic: { name: "インカ帝国（初期）", text: "クスコ王国としてアンデス高地で勢力を拡大。" },
+                    af: { name: "マリ帝国・エチオピア・大ジンバブエ", text: "西アフリカのマリ帝国（トンブクトゥ）と南部アフリカの石造都市が繁栄。" }
                 }
             },
             {
                 year: 1500,
                 era: "1500年: 大航海時代",
-                desc: "【スペイン】新大陸へ到達し、アステカ・インカを征服へ。",
+                desc: "【大航海時代】スペインが中南米・カリブ海へ、ポルトガルがブラジル・インド航路へ進出し植民地帝国を築く。",
                 jp: ['jp_main'], cn: ['cn_core', 'cn_manchuria'], ru: ['ru_europe', 'ru_siberia_w'], 
                 in: ['in_north'], tr: ['tr_anatolia', 'tr_balkans', 'tr_levant', 'eg_core', 'eg_sinai'], 
                 it: ['it_italy'], eg: [], ir: ['ir_iran', 'ir_meso'],
                 uk: ['uk_britain'], fr: ['fr_france'], de: ['de_germany'], 
-                es: ['es_spain', 'it_europe_w', 'mx_core', 'sa_andes', 'sa_north', 'sa_south'], // Spanish Empire
-                us: [], mx: [], ic: [], br: ['sa_east'], // Portugal (mapped to Brazil color for simplicity or keep distinct)
+                es: ['es_spain', 'it_europe_w', 'na_caribbean', 'mx_core', 'mx_maya', 'sa_andes', 'sa_north', 'sa_south'], // Spanish Empire
+                pt: ['pt_portugal', 'sa_east'], // Portuguese Empire (Brazil)
+                us: [], mx: [], ic: [], br: [], af: ['af_ethiopia', 'af_west', 'af_south'],
                 details: {
-                    es: { name: "スペイン帝国", text: "コンキスタドールによる征服。" },
+                    es: { name: "スペイン帝国（中南米・カリブ海植民地）", text: "アステカ・インカ・マヤ諸都市を征服し、新大陸に広大な植民地を建設。" },
+                    pt: { name: "ポルトガル海上帝国（ブラジル領有）", text: "トルデシリャス条約によりブラジルを領有。アフリカ沿岸・インド・マカオへ拠点を拡大。" },
+                    tr: { name: "オスマン帝国", text: "コンスタンティノープル征服後、エジプト（マムルーク朝）も併合し大帝国へ。" },
                     cn: { name: "明", text: "永楽帝による最盛期。" },
-                    br: { name: "ポルトガル領ブラジル", text: "カブラルによる到達。" }
+                    af: { name: "ソンガイ帝国・エチオピア帝国", text: "西アフリカ最大のソンガイ帝国が栄える一方、沿岸部で欧州との奴隷貿易が開始。" }
                 }
             },
             {
                 year: 1700,
                 era: "1700年: 植民地時代",
-                desc: "【欧州列強】北米・南米の植民地支配が固定化。",
+                desc: "【欧州植民地帝国】スペインは中南米とフィリピン、ポルトガルはブラジル、英仏は北米を分割支配。",
                 jp: ['jp_main', 'jp_hokkaido', 'jp_okinawa'], cn: ['cn_core', 'cn_extended_w', 'cn_manchuria', 'cn_mongolia', 'cn_tibet', 'cn_taiwan'], ru: ['ru_europe', 'ru_siberia_w', 'ru_siberia_e'],
                 in: ['in_north', 'in_south'], tr: ['tr_anatolia', 'tr_balkans', 'tr_levant', 'eg_core', 'eg_sinai', 'ir_meso'],
                 it: ['it_italy'], eg: [], ir: ['ir_iran'],
                 uk: ['uk_britain', 'na_east'], // 13 Colonies
-                fr: ['fr_france', 'na_midwest'], // Louisiana
+                fr: ['fr_france', 'na_midwest', 'na_canada'], // New France & Louisiana
                 de: ['de_germany'], 
-                es: ['es_spain', 'mx_core', 'na_west', 'sa_andes', 'sa_north', 'sa_south'],
-                us: [], mx: [], ic: [], br: ['sa_east'],
+                es: ['es_spain', 'na_caribbean', 'mx_core', 'mx_maya', 'na_south', 'na_west', 'sa_andes', 'sa_north', 'sa_south', 'se_philippines'],
+                pt: ['pt_portugal', 'sa_east', 'af_pt'], // Portugal + Brazil + Angola/Mozambique
+                us: [], mx: [], ic: [], br: [], af: ['af_ethiopia', 'af_west', 'af_south'],
                 details: {
-                    es: { name: "スペイン副王領", text: "中南米の支配。" },
-                    uk: { name: "イギリス（13植民地）", text: "北米東海岸への入植。" },
-                    fr: { name: "フランス領ルイジアナ", text: "ミシシッピ川流域。" },
-                    br: { name: "ポルトガル領ブラジル", text: "ゴールドラッシュ。" }
+                    es: { name: "スペイン帝国（副王領・フィリピン）", text: "旧インカ・アステカ・カリブ海に加え、太平洋のフィリピン（マニラ・ガレオン貿易）を統治。" },
+                    pt: { name: "ポルトガル帝国（ブラジル・アフリカ沿岸）", text: "ブラジルの金鉱開発とアンゴラ・モザンビークの植民地拠点を経営。" },
+                    uk: { name: "イギリス（北米13植民地）", text: "北米東海岸への入植を進め、大西洋貿易で急成長。" },
+                    fr: { name: "フランス（ヌーベルフランス・ルイジアナ）", text: "カナダ（ケベック）からミシシッピ川流域に広大な北米植民地を展開。" },
+                    tr: { name: "オスマン帝国", text: "エジプト・中東を含む広大な領土を維持するも、停滞期へ。" },
+                    af: { name: "アシャンティ・オヨ・エチオピア等", text: "西アフリカ諸王国が割拠する一方、大西洋奴隷貿易が深刻化。" }
                 }
             },
             {
                 year: 1800,
-                era: "1800年: アメリカ独立",
-                desc: "【アメリカ合衆国】独立を達成し、領土拡大へ。",
+                era: "1800年: アメリカ独立・英領拡大",
+                desc: "【アメリカ独立と大英帝国】米国独立後、英国はカナダやオーストラリアへ植民地を拡大。スペイン・ポルトガルは中南米を保持。",
                 jp: ['jp_main', 'jp_hokkaido', 'jp_okinawa'], cn: ['cn_core', 'cn_extended_w', 'cn_manchuria', 'cn_mongolia', 'cn_tibet', 'cn_taiwan'], ru: ['ru_europe', 'ru_siberia_w', 'ru_siberia_e', 'ru_alaska'],
                 in: ['in_south'], tr: ['tr_anatolia', 'tr_balkans', 'tr_levant', 'eg_core', 'eg_sinai', 'ir_meso'],
                 it: [], eg: [], ir: ['ir_iran'],
-                uk: ['uk_britain'], 
-                fr: ['fr_france', 'de_germany', 'it_europe_w', 'it_italy', 'es_spain'], 
+                uk: ['uk_britain', 'na_canada', 'oc_aus'], // British Canada & Australia
+                fr: ['fr_france', 'de_germany', 'it_europe_w', 'it_italy', 'es_spain', 'na_midwest'], 
                 de: [], 
-                es: ['mx_core', 'na_west', 'sa_andes', 'sa_north', 'sa_south'], // Still Spain mostly
-                us: ['na_east'], mx: [], ic: [], br: ['sa_east'],
+                es: ['na_caribbean', 'mx_core', 'mx_maya', 'na_south', 'na_west', 'sa_andes', 'sa_north', 'sa_south', 'se_philippines'],
+                pt: ['pt_portugal', 'sa_east', 'af_pt'],
+                us: ['na_east'], mx: [], ic: [], br: [], af: ['af_ethiopia', 'af_west', 'af_south'],
                 details: {
-                    us: { name: "アメリカ合衆国", text: "13州として独立。" },
+                    us: { name: "建国期（独立13州）", text: "1776年に独立宣言。ルイジアナ買収（1803年）を控え西方拡大へ。" },
+                    uk: { name: "大英帝国（カナダ・豪州入植）", text: "米独立後、七年戦争で得たカナダと新たに開拓したオーストラリアへ植民地軸を移行。" },
+                    pt: { name: "ポルトガル帝国（ブラジル）", text: "ナポレオンの侵攻を受け、のちに王室が一時ブラジル（リオ）へ遷都。" },
                     fr: { name: "フランス第一帝政", text: "ナポレオン戦争。" },
+                    tr: { name: "オスマン帝国", text: "欧州列強の圧力とナポレオンのエジプト遠征により改革を迫られる。" },
                     cn: { name: "清", text: "嘉慶帝。" }
                 }
             },
             {
                 year: 1860,
-                era: "1860年: 南北戦争・南米独立",
-                desc: "【ラテンアメリカ独立】スペインから各国が独立。米国は南北戦争。",
+                era: "1860年: 南北戦争・アジア植民地化",
+                desc: "【列強の植民地拡大】中南米は独立完了。英仏はアジア（インドシナ・ビルマ・豪州）や北・南アフリカへ植民地を拡大。",
                 jp: ['jp_main', 'jp_hokkaido', 'jp_okinawa'], cn: ['cn_core', 'cn_extended_w', 'cn_manchuria', 'cn_mongolia', 'cn_tibet', 'cn_taiwan'], ru: ['ru_europe', 'ru_siberia_w', 'ru_siberia_e', 'ru_central_asia', 'ru_manchuria_outer', 'ru_alaska'],
                 in: ['in_north', 'in_south', 'in_pakistan'],
                 tr: ['tr_anatolia', 'tr_balkans', 'tr_levant', 'ir_meso'],
                 it: ['it_italy'], eg: ['eg_core', 'eg_sinai'], ir: ['ir_iran'],
-                uk: ['uk_britain'], fr: ['fr_france'], de: ['de_germany'], es: ['es_spain'],
-                us: ['na_east', 'na_midwest', 'na_west'], // Expanded
-                mx: ['mx_core'], ic: ['sa_andes'], br: ['sa_east'], // Independent
+                uk: ['uk_britain', 'na_canada', 'oc_aus', 'se_uk_malaya', 'af_south'],
+                fr: ['fr_france', 'af_maghreb', 'se_indochina'],
+                de: ['de_germany'],
+                es: ['es_spain', 'na_caribbean', 'se_philippines'],
+                pt: ['pt_portugal', 'af_pt'],
+                us: ['na_east', 'na_south', 'na_midwest', 'na_west'],
+                mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: ['sa_east'], af: ['af_ethiopia', 'af_west'],
                 details: {
-                    us: { name: "アメリカ合衆国", text: "西部開拓と南北戦争。" },
-                    mx: { name: "メキシコ", text: "米墨戦争で北部領土を喪失。" },
-                    br: { name: "ブラジル帝国", text: "帝政時代。" },
-                    ic: { name: "ペルー/ボリビア等", text: "スペインから独立。" }
+                    uk: { name: "大英帝国（カナダ・豪州・ビルマ・南ア等）", text: "「太陽の沈まぬ帝国」へ。英領インド・カナダ・豪州・マレー半島・南アを支配。" },
+                    fr: { name: "フランス第二帝政（アルジェリア・インドシナ）", text: "北アフリカ（アルジェリア）に加え、ベトナム（コーチシナ）へ進出しインドシナ植民地化を開始。" },
+                    es: { name: "スペイン（キューバ・フィリピン保持）", text: "中南米本土を失うも、キューバ・プエルトリコ・フィリピンを植民地として保持。" },
+                    pt: { name: "ポルトガル王国（アンゴラ・モザンビーク）", text: "1822年にブラジルが独立後、アフリカ植民地（アンゴラ・モザンビーク）経営に注力。" },
+                    us: { name: "西部開拓・南北戦争期", text: "太平洋岸まで領土を拡大。奴隷制をめぐり南北戦争（1861年〜）へ。" },
+                    eg: { name: "ムハンマド・アリー朝", text: "オスマン帝国から事実上自立し近代化を推進。スエズ運河建設（1869年開通）へ。" },
+                    br: { name: "ブラジル帝国", text: "1822年にポルトガルから独立し、帝政時代を築く。" },
+                    ic: { name: "ペルー・ボリビア・エクアドル", text: "旧インカ帝国領がスペインから独立し、アンデス諸国を形成。" }
                 }
             },
             {
                 year: 1905,
-                era: "1905年: 列強・パナマ運河",
-                desc: "【米国の台頭】パナマ運河建設など中南米への介入。",
+                era: "1905年: 帝国主義・アフリカ分割",
+                desc: "【帝国主義の頂点】英仏葡がアフリカとアジアの大半を分割支配。米国は米西戦争でフィリピンを獲得。",
                 jp: ['jp_main', 'jp_hokkaido', 'jp_okinawa', 'jp_taiwan', 'jp_sakhalin_s', 'jp_korea'], 
                 cn: ['cn_core', 'cn_extended_w', 'cn_manchuria', 'cn_mongolia', 'cn_tibet'], 
                 ru: ['ru_europe', 'ru_siberia_w', 'ru_siberia_e', 'ru_central_asia', 'ru_manchuria_outer'],
                 in: ['in_north', 'in_south', 'in_pakistan'],
                 tr: ['tr_anatolia', 'tr_levant', 'ir_meso'], 
                 it: ['it_italy'], eg: ['eg_core', 'eg_sinai'], ir: ['ir_iran'],
-                uk: ['uk_britain'], fr: ['fr_france'], de: ['de_germany', 'ru_expansion_w'], 
+                uk: ['uk_britain', 'na_canada', 'oc_aus', 'se_uk_malaya', 'af_south', 'af_east_uk'],
+                fr: ['fr_france', 'af_maghreb', 'af_west', 'af_madagascar', 'se_indochina'],
+                de: ['de_germany', 'ru_expansion_w'], 
                 es: ['es_spain'],
-                us: ['na_east', 'na_midwest', 'na_west', 'ru_alaska'], // Alaska bought
-                mx: ['mx_core'], ic: ['sa_andes'], br: ['sa_east'],
+                pt: ['pt_portugal', 'af_pt'],
+                us: ['na_east', 'na_south', 'na_midwest', 'na_west', 'ru_alaska', 'na_hawaii', 'se_philippines'],
+                mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: ['sa_east'], af: ['af_ethiopia'],
                 details: {
-                    us: { name: "アメリカ合衆国", text: "棍棒外交。" },
+                    uk: { name: "大英帝国（最盛期・3C政策）", text: "カナダ・豪州・英領インド・マレーに加え、エジプト〜東・南アフリカを縦断する巨大帝国。" },
+                    fr: { name: "フランス第三共和政（広大な植民地帝国）", text: "北・西アフリカ、マダガスカル、仏領インドシナを領有する世界第2の植民地帝国。" },
+                    pt: { name: "ポルトガル（アフリカ植民地保持）", text: "ベルリン会議後もアンゴラ・モザンビーク・ゴア・マカオ等を保持。" },
+                    es: { name: "スペイン（海外植民地喪失）", text: "1898年の米西戦争敗北により、キューバ・フィリピン等を失い帝国時代が終焉。" },
+                    us: { name: "革新主義・帝国主義時代", text: "米西戦争でフィリピンを獲得し、アラスカ・ハワイと合わせ太平洋大国へ。" },
                     jp: { name: "大日本帝国", text: "日露戦争勝利。" },
-                    br: { name: "ブラジル合衆国", text: "共和政へ移行。" }
+                    af: { name: "エチオピア帝国（独立維持）", text: "アドワの戦いでイタリアを撃退し、アフリカ分割の中で独立を守り抜く。" }
+                }
+            },
+            {
+                year: 1920,
+                era: "1920年: 戦間期・植民地帝国の最大期",
+                desc: "【WW1後】英仏植民地帝国は最大の版図に達する一方、各地で独立運動が本格化。",
+                jp: ['jp_main', 'jp_hokkaido', 'jp_okinawa', 'jp_taiwan', 'jp_sakhalin_s', 'jp_korea'], 
+                cn: ['cn_core', 'cn_extended_w', 'cn_manchuria', 'cn_mongolia', 'cn_tibet'], 
+                ru: ['ru_europe', 'ru_siberia_w', 'ru_siberia_e', 'ru_central_asia', 'ru_manchuria_outer'],
+                in: ['in_north', 'in_south', 'in_pakistan'],
+                tr: ['tr_anatolia'], 
+                it: ['it_italy'], eg: ['eg_core', 'eg_sinai'], ir: ['ir_iran'],
+                uk: ['uk_britain', 'na_canada', 'oc_aus', 'se_uk_malaya', 'af_south', 'af_east_uk'],
+                fr: ['fr_france', 'af_maghreb', 'af_west', 'af_madagascar', 'se_indochina'],
+                de: ['de_germany'], es: ['es_spain'], pt: ['pt_portugal', 'af_pt'],
+                us: ['na_east', 'na_south', 'na_midwest', 'na_west', 'ru_alaska', 'na_hawaii', 'se_philippines'],
+                mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: ['sa_east'], af: ['af_ethiopia'],
+                details: {
+                    uk: { name: "大英帝国（最大版図）", text: "旧独領タンガニーカ等の委任統治領を加え史上最大版図。自治領（カナダ・豪州等）の自立が進む。" },
+                    fr: { name: "フランス植民地帝国", text: "北・西アフリカやインドシナに加え、シリア・レバノンを委任統治。" },
+                    us: { name: "狂騒の20年代〜大恐慌", text: "大量消費社会が開花するも、1929年に世界恐慌が発生。" },
+                    eg: { name: "エジプト王国（独立へ）", text: "ワフド党の独立運動を経て1922年に英国から形式上独立。" },
+                    ru: { name: "ソビエト連邦", text: "ロシア革命後に社会主義国家を樹立。" },
+                    tr: { name: "トルコ共和国", text: "オスマン帝国解体後に建国。" }
                 }
             },
             {
                 year: 1942,
                 era: "1942年: WW2",
-                desc: "【WW2】米国が連合国の中心に。",
-                jp: ['jp_main', 'jp_hokkaido', 'jp_okinawa', 'jp_taiwan', 'jp_sakhalin_s', 'jp_korea', 'cn_manchuria', 'cn_core'], 
+                desc: "【WW2】東南アジアの英仏米植民地は日本軍が占領。ポルトガル・スペインは中立を維持。",
+                jp: ['jp_main', 'jp_hokkaido', 'jp_okinawa', 'jp_taiwan', 'jp_sakhalin_s', 'jp_korea', 'cn_manchuria', 'cn_core', 'se_indochina', 'se_philippines', 'se_uk_malaya'], 
                 cn: ['cn_extended_w', 'cn_tibet'], 
                 ru: ['ru_europe', 'ru_siberia_w', 'ru_siberia_e', 'ru_central_asia', 'ru_manchuria_outer'],
                 in: ['in_north', 'in_south', 'in_pakistan'],
                 tr: ['tr_anatolia'], 
                 it: ['it_italy', 'tr_balkans'], 
                 eg: ['eg_core', 'eg_sinai'], ir: ['ir_iran'],
-                uk: ['uk_britain'], 
-                fr: [], 
+                uk: ['uk_britain', 'af_south', 'af_east_uk'], 
+                fr: ['af_maghreb', 'af_west', 'af_madagascar'], 
                 de: ['de_germany', 'fr_france', 'ru_expansion_w'], 
-                es: ['es_spain'],
-                us: ['na_east', 'na_midwest', 'na_west', 'ru_alaska'],
-                mx: ['mx_core'], ic: ['sa_andes'], br: ['sa_east'],
+                es: ['es_spain'], pt: ['pt_portugal', 'af_pt'],
+                us: ['na_east', 'na_south', 'na_midwest', 'na_west', 'ru_alaska', 'na_hawaii'],
+                mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: ['sa_east'], af: ['af_ethiopia'],
                 details: {
-                    us: { name: "アメリカ合衆国", text: "民主主義の兵器廠。" },
-                    jp: { name: "大日本帝国", text: "最大版図。" },
+                    jp: { name: "大日本帝国（東南アジア占領）", text: "フィリピン・インドシナ・ビルマ・マレー等へ進出し最大版図。" },
+                    us: { name: "第二次世界大戦期", text: "フランクリン・ルーズベルト政権。連合国の「民主主義の兵器廠」。" },
+                    uk: { name: "イギリス（英連邦・アフリカ戦線）", text: "アジア植民地を一時喪失するも、カナダ・豪州等英連邦諸国と共闘。" },
+                    pt: { name: "ポルトガル（中立・植民地維持）", text: "サラザール体制下で中立を維持し、アンゴラ・モザンビークを保持。" },
                     de: { name: "ナチス・ドイツ", text: "欧州支配。" }
                 }
             },
             {
                 year: 1960,
-                era: "1960年: 冷戦・キューバ危機",
-                desc: "【冷戦】米ソ対立。キューバ革命。",
+                era: "1960年: 冷戦・脱植民地化",
+                desc: "【脱植民地化・アフリカの年】英仏のアジア・アフリカ植民地が相次ぎ独立。ポルトガルはアフリカ植民地を維持。",
                 jp: ['jp_main', 'jp_hokkaido', 'jp_okinawa'], 
                 cn: ['cn_core', 'cn_extended_w', 'cn_manchuria', 'cn_tibet', 'cn_mongolia'], 
-                ru: ['ru_europe', 'ru_siberia_w', 'ru_siberia_e', 'ru_central_asia', 'ru_manchuria_outer', 'ru_expansion_w'],
+                ru: ['ru_europe', 'ru_siberia_w', 'ru_siberia_e', 'ru_central_asia', 'ru_manchuria_outer', 'ru_expansion_w', 'jp_sakhalin_s'],
                 in: ['in_north', 'in_south'], 
                 tr: ['tr_anatolia'], 
                 it: ['it_italy'], eg: ['eg_core', 'eg_sinai'], ir: ['ir_iran'],
                 uk: ['uk_britain'], fr: ['fr_france'], de: ['de_germany'], es: ['es_spain'],
-                us: ['na_east', 'na_midwest', 'na_west', 'ru_alaska'],
-                mx: ['mx_core'], ic: ['sa_andes'], br: ['sa_east'],
+                pt: ['pt_portugal', 'af_pt'], // Angola & Mozambique remained Portuguese until 1975
+                us: ['na_east', 'na_south', 'na_midwest', 'na_west', 'ru_alaska', 'na_hawaii'],
+                mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: ['sa_east'],
+                af: ['af_ethiopia', 'af_west', 'af_south', 'af_maghreb', 'af_east_uk', 'af_madagascar'],
                 details: {
-                    us: { name: "アメリカ合衆国", text: "超大国。" },
-                    ru: { name: "ソビエト連邦", text: "キューバ危機。" },
-                    mx: { name: "メキシコ", text: "「メキシコの奇跡」経済成長。" }
+                    af: { name: "アフリカの年（脱植民地化）", text: "旧英領・旧仏領の17カ国が一斉独立。アルジェリアも1962年に独立へ。" },
+                    pt: { name: "ポルトガル（植民地帝国末期）", text: "欧州最後の植民地帝国としてアンゴラ・モザンビークを保持（1975年独立）。" },
+                    uk: { name: "イギリス（帝国の解体）", text: "インド・マレー・アフリカ諸国が独立し、英連邦（コモンウェルス）へ移行。" },
+                    fr: { name: "フランス第五共和政", text: "インドシナ撤退・アフリカ独立を経て欧州統合（EC）へ軸足を移す。" },
+                    us: { name: "冷戦・超大国期", text: "東西陣営の盟主。公民権運動や宇宙開発競争（アポロ計画）。" },
+                    eg: { name: "エジプト（ナセル政権）", text: "スエズ運河国有化（1956年）を経て、アラブ民族主義・非同盟運動の旗手に。" }
+                }
+            },
+            {
+                year: 1992,
+                era: "1992年: ポスト冷戦",
+                desc: "【冷戦終結】ソ連崩壊。旧ポルトガル領も含めアフリカ全土が独立し、南アではアパルトヘイト撤廃へ。",
+                jp: ['jp_main', 'jp_hokkaido', 'jp_okinawa'], 
+                cn: ['cn_core', 'cn_extended_w', 'cn_manchuria', 'cn_tibet'], 
+                ru: ['ru_europe', 'ru_siberia_w', 'ru_siberia_e', 'ru_manchuria_outer', 'jp_sakhalin_s'],
+                in: ['in_north', 'in_south'], 
+                tr: ['tr_anatolia'], 
+                it: ['it_italy'], eg: ['eg_core', 'eg_sinai'], ir: ['ir_iran'],
+                uk: ['uk_britain'], fr: ['fr_france'], de: ['de_germany'], es: ['es_spain'], pt: ['pt_portugal'],
+                us: ['na_east', 'na_south', 'na_midwest', 'na_west', 'ru_alaska', 'na_hawaii'],
+                mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: ['sa_east'],
+                af: ['af_ethiopia', 'af_west', 'af_south', 'af_maghreb', 'af_east_uk', 'af_pt', 'af_madagascar'],
+                details: {
+                    us: { name: "ポスト冷戦・IT革命期", text: "ソ連崩壊後の唯一の超大国。IT産業の発展とグローバル化。" },
+                    pt: { name: "ポルトガル共和国（EU加盟）", text: "1974年カーネーション革命後に全アフリカ植民地を手放し、1986年EC加盟。" },
+                    eg: { name: "エジプト・アラブ共和国", text: "中東和平の仲介役として西側とも協調しつつ経済改革を推進。" },
+                    af: { name: "アフリカ（全土独立・民主化）", text: "アンゴラ・モザンビーク独立後、南アでもアパルトヘイト撤廃へ。" },
+                    tr: { name: "トルコ共和国", text: "ソ連崩壊後、中央アジアのテュルク系諸国との関係強化と経済自由化を推進。" },
+                    ru: { name: "ロシア連邦", text: "ソ連崩壊後の新体制。" },
+                    cn: { name: "中華人民共和国", text: "改革開放の加速。" }
                 }
             },
             {
                 year: 2024,
                 era: "2024年: 現代",
-                desc: "【現代】多極化する世界。",
+                desc: "【現代】多極化する世界。旧植民地諸国（インド・ブラジル・アフリカ等）がグローバルサウスとして台頭。",
                 jp: ['jp_main', 'jp_hokkaido', 'jp_okinawa'], 
                 cn: ['cn_core', 'cn_extended_w', 'cn_manchuria', 'cn_tibet'], 
-                ru: ['ru_europe', 'ru_siberia_w', 'ru_siberia_e', 'ru_manchuria_outer'],
+                ru: ['ru_europe', 'ru_siberia_w', 'ru_siberia_e', 'ru_manchuria_outer', 'jp_sakhalin_s'],
                 in: ['in_north', 'in_south'], 
                 tr: ['tr_anatolia'], 
                 it: ['it_italy'], eg: ['eg_core', 'eg_sinai'], ir: ['ir_iran'],
-                uk: ['uk_britain'], fr: ['fr_france'], de: ['de_germany'], es: ['es_spain'],
-                us: ['na_east', 'na_midwest', 'na_west', 'ru_alaska'],
-                mx: ['mx_core'], ic: ['sa_andes'], br: ['sa_east'],
+                uk: ['uk_britain'], fr: ['fr_france'], de: ['de_germany'], es: ['es_spain'], pt: ['pt_portugal'],
+                us: ['na_east', 'na_south', 'na_midwest', 'na_west', 'ru_alaska', 'na_hawaii'],
+                mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: ['sa_east'],
+                af: ['af_ethiopia', 'af_west', 'af_south', 'af_maghreb', 'af_east_uk', 'af_pt', 'af_madagascar'],
                 details: {
-                    us: { name: "アメリカ合衆国", text: "世界最大の経済大国。" },
+                    us: { name: "現代（多極化時代）", text: "世界最大の経済・軍事大国。AI・先端技術競争の中心。" },
+                    eg: { name: "エジプト・アラブ共和国", text: "人口1.1億人超の中東・北アフリカ大国。2024年にBRICS加盟、新行政首都を建設中。" },
+                    af: { name: "現代アフリカ（AU・G20加盟）", text: "アフリカ連合がG20正式メンバーに。ナイジェリア・エチオピア・南アが成長を牽引。" },
+                    ic: { name: "ペルー・ボリビア・エクアドル等", text: "旧インカ帝国領の現代アンデス諸国。銅やリチウムなど重要資源の供給地。" },
+                    mx: { name: "メキシコ・グアテマラ等", text: "旧マヤ地域はメキシコ南部・グアテマラ・ベリーズ等に跨り、先住民文化が今も息づく。" },
+                    tr: { name: "トルコ共和国", text: "欧州と中東の結節点。NATO加盟国でありながら独自の全方位外交を展開。" },
+                    pt: { name: "ポルトガル共和国", text: "EU加盟国かつポルトガル語諸国共同体（CPLP）の要。" },
                     br: { name: "ブラジル", text: "BRICSの一角。" },
                     jp: { name: "日本", text: "令和6年。" }
+                }
+            },
+            {
+                year: 2026,
+                era: "2026年: 現代（直近）",
+                desc: "【現代】AI・資源覇権競争と多極化がさらに進展。インドとアフリカの人口・経済台頭が加速。",
+                jp: ['jp_main', 'jp_hokkaido', 'jp_okinawa'], 
+                cn: ['cn_core', 'cn_extended_w', 'cn_manchuria', 'cn_tibet'], 
+                ru: ['ru_europe', 'ru_siberia_w', 'ru_siberia_e', 'ru_manchuria_outer', 'jp_sakhalin_s'],
+                in: ['in_north', 'in_south'], 
+                tr: ['tr_anatolia'], 
+                it: ['it_italy'], eg: ['eg_core', 'eg_sinai'], ir: ['ir_iran'],
+                uk: ['uk_britain'], fr: ['fr_france'], de: ['de_germany'], es: ['es_spain'], pt: ['pt_portugal'],
+                us: ['na_east', 'na_south', 'na_midwest', 'na_west', 'ru_alaska', 'na_hawaii'],
+                mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: ['sa_east'],
+                af: ['af_ethiopia', 'af_west', 'af_south', 'af_maghreb', 'af_east_uk', 'af_pt', 'af_madagascar'],
+                details: {
+                    us: { name: "現代（AI・多極化時代）", text: "世界最大の経済・軍事大国。AIインフラ投資と通商政策の再編。" },
+                    cn: { name: "中華人民共和国", text: "世界第2位の経済大国。先端技術の自立とグローバルサウス外交。" },
+                    in: { name: "インド", text: "人口世界一。急速な経済成長で世界有数の経済大国へ。" },
+                    jp: { name: "日本", text: "令和8年。経済安保・先端産業への投資と少子高齢化への対応。" },
+                    tr: { name: "トルコ共和国", text: "中東・黒海・欧州の要衝。独自の防衛産業や仲介外交で地域大国としての影響力を拡大。" },
+                    pt: { name: "ポルトガル共和国", text: "EUの一員として再生可能エネルギーやデジタル分野で成長。" },
+                    eg: { name: "エジプト・アラブ共和国", text: "スエズ運河とアフリカ・中東の結節点。BRICS枠組みやインフラ開発で地域影響力を維持。" },
+                    af: { name: "現代アフリカ（人口急増・成長市場）", text: "若年人口の急増とアフリカ大陸自由貿易圏（AfCFTA）により、21世紀最大の成長フロンティアへ。" },
+                    ic: { name: "ペルー・ボリビア・エクアドル等（旧インカ）", text: "直近ではペルー・ボリビア・エクアドル等のアンデス諸国。重要鉱物（銅・リチウム）と太平洋貿易拠点として注目。" },
+                    mx: { name: "メキシコ・中米諸国（旧マヤ/アステカ）", text: "旧マヤ文明圏はメキシコ南部・グアテマラ・ベリーズ等に継承。メキシコは北米サプライチェーンの要。" },
+                    br: { name: "ブラジル", text: "グローバルサウスの主要国として存在感を拡大。" }
+                }
+            },
+            {
+                year: 2050,
+                era: "2050年: 将来推計（21世紀中盤）",
+                desc: "【将来推計】国境は2026年時点を維持。インドとアフリカが人口・経済の成長エンジンとなり、東アジアや欧州は少子高齢化が本格化。",
+                jp: ['jp_main', 'jp_hokkaido', 'jp_okinawa'], 
+                cn: ['cn_core', 'cn_extended_w', 'cn_manchuria', 'cn_tibet'], 
+                ru: ['ru_europe', 'ru_siberia_w', 'ru_siberia_e', 'ru_manchuria_outer', 'jp_sakhalin_s'],
+                in: ['in_north', 'in_south'], 
+                tr: ['tr_anatolia'], 
+                it: ['it_italy'], eg: ['eg_core', 'eg_sinai'], ir: ['ir_iran'],
+                uk: ['uk_britain'], fr: ['fr_france'], de: ['de_germany'], es: ['es_spain'], pt: ['pt_portugal'],
+                us: ['na_east', 'na_south', 'na_midwest', 'na_west', 'ru_alaska', 'na_hawaii'],
+                mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: ['sa_east'],
+                af: ['af_ethiopia', 'af_west', 'af_south', 'af_maghreb', 'af_east_uk', 'af_pt', 'af_madagascar'],
+                details: {
+                    us: { name: "将来推計（2050年）", text: "移民と技術革新により先進国の中で高い成長を維持する一方、新興国の追い上げに直面。" },
+                    cn: { name: "将来推計（2050年）", text: "急激な少子高齢化が進行。中位推計では生産性向上で高水準を維持、悲観推計では成長鈍化。" },
+                    in: { name: "将来推計（2050年）", text: "人口ボーナス期のピークを迎え、米中と並ぶ世界3大経済大国へ急成長。" },
+                    jp: { name: "将来推計（2050年）", text: "人口1億人前後へ減少。AI・ロボティクス導入による省力化が経済維持の鍵。" },
+                    af: { name: "将来推計（2050年）", text: "人口が約20億人規模へ急増し、世界の若年労働力と消費市場の最大拠点へ。" },
+                    eg: { name: "将来推計（2050年）", text: "人口1.5億人前後に達し、中東・北アフリカ最大の市場として成長。" },
+                    tr: { name: "将来推計（2050年）", text: "欧州・中東・中央アジアを結ぶ産業・物流ハブとして存在感を維持。" },
+                    br: { name: "将来推計（2050年）", text: "人口増加がピークを迎え、食料・資源・再エネ大国として安定成長。" }
+                }
+            },
+            {
+                year: 2075,
+                era: "2075年: 将来推計（21世紀後半）",
+                desc: "【将来推計】国境は2026年時点を維持。インドが中国を上回る経済規模へ接近・逆転し、アフリカが世界人口の約3分の1を占める時代へ。",
+                jp: ['jp_main', 'jp_hokkaido', 'jp_okinawa'], 
+                cn: ['cn_core', 'cn_extended_w', 'cn_manchuria', 'cn_tibet'], 
+                ru: ['ru_europe', 'ru_siberia_w', 'ru_siberia_e', 'ru_manchuria_outer', 'jp_sakhalin_s'],
+                in: ['in_north', 'in_south'], 
+                tr: ['tr_anatolia'], 
+                it: ['it_italy'], eg: ['eg_core', 'eg_sinai'], ir: ['ir_iran'],
+                uk: ['uk_britain'], fr: ['fr_france'], de: ['de_germany'], es: ['es_spain'], pt: ['pt_portugal'],
+                us: ['na_east', 'na_south', 'na_midwest', 'na_west', 'ru_alaska', 'na_hawaii'],
+                mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: ['sa_east'],
+                af: ['af_ethiopia', 'af_west', 'af_south', 'af_maghreb', 'af_east_uk', 'af_pt', 'af_madagascar'],
+                details: {
+                    us: { name: "将来推計（2075年）", text: "世界トップクラスの経済力を維持。中位と悲観で成長軌道に大きな差が生じる。" },
+                    in: { name: "将来推計（2075年）", text: "人口は緩やかな減少に転じるが、経済規模は中国に匹敵または凌駕する水準へ。" },
+                    cn: { name: "将来推計（2075年）", text: "人口が10億人を割り込み、超高齢社会への適応が最大の課題。" },
+                    af: { name: "将来推計（2075年）", text: "工業化と都市化が進み、経済規模が欧州主要国合計に迫る巨大市場へ。" },
+                    jp: { name: "将来推計（2075年）", text: "中位推計で約8,600万人、悲観推計では7,000万人割れへ縮小。" },
+                    eg: { name: "将来推計（2075年）", text: "中東最大の人口規模を背景に、アフリカ・アラブ圏の経済中枢へ。" }
+                }
+            },
+            {
+                year: 2100,
+                era: "2100年: 将来推計（22世紀初頭）",
+                desc: "【将来推計】国境は2026年時点を維持。世界人口はピークアウト局面へ。中位推計では米・印・中・アフリカの4極構造、悲観推計では世界的な少子化と低成長が鮮明に。",
+                jp: ['jp_main', 'jp_hokkaido', 'jp_okinawa'], 
+                cn: ['cn_core', 'cn_extended_w', 'cn_manchuria', 'cn_tibet'], 
+                ru: ['ru_europe', 'ru_siberia_w', 'ru_siberia_e', 'ru_manchuria_outer', 'jp_sakhalin_s'],
+                in: ['in_north', 'in_south'], 
+                tr: ['tr_anatolia'], 
+                it: ['it_italy'], eg: ['eg_core', 'eg_sinai'], ir: ['ir_iran'],
+                uk: ['uk_britain'], fr: ['fr_france'], de: ['de_germany'], es: ['es_spain'], pt: ['pt_portugal'],
+                us: ['na_east', 'na_south', 'na_midwest', 'na_west', 'ru_alaska', 'na_hawaii'],
+                mx: ['mx_core', 'mx_maya'], ic: ['sa_andes'], br: ['sa_east'],
+                af: ['af_ethiopia', 'af_west', 'af_south', 'af_maghreb', 'af_east_uk', 'af_pt', 'af_madagascar'],
+                details: {
+                    us: { name: "将来推計（2100年）", text: "中位推計では人口4億人超・世界最大の経済規模を維持。悲観推計では緩やかな縮小へ。" },
+                    in: { name: "将来推計（2100年）", text: "人口約15億人（中位）と依然世界有数。米国に迫る世界第2位の経済大国へ。" },
+                    af: { name: "将来推計（2100年）", text: "人口30億人超（中位）となり、経済規模でも中国に並ぶ世界の中心極の一つに。" },
+                    cn: { name: "将来推計（2100年）", text: "人口は2026年の半分以下（悲観推計では約4.4億人）へ急減し、成熟・縮小経済へ移行。" },
+                    jp: { name: "将来推計（2100年）", text: "中位推計で約7,500万人、悲観推計では約5,200万人。一人当たり生産性の維持が焦点。" },
+                    eg: { name: "将来推計（2100年）", text: "人口約2億人（中位）に達し、中東・地中海圏の巨大経済圏を形成。" },
+                    br: { name: "将来推計（2100年）", text: "南米の盟主として安定した経済基盤を維持するも、高齢化が進行。" },
+                    mx: { name: "将来推計（2100年）", text: "北米・中米経済圏の中核として発展。人口は緩やかな減少期へ。" }
                 }
             }
         ];
@@ -594,21 +1035,1113 @@
         let map;
         let layers = {};
         Object.keys(COUNTRY_DEFS).forEach(k => layers[k] = []);
+        let metricLayerGroup = null;
+        let currentMetricMode = 'none'; // 'none' | 'pop' | 'gdp'
+        let currentScenario = 'medium'; // 'medium' | 'pessimistic'
+        let currentColorMode = 'country'; // 'country' | 'alliance' | 'regime'
         let isPlaying = false;
         let animationInterval;
+        const smoothZoneCache = {};
+        let countryFeaturesById = null; // ISO数値コード -> GeoJSON Feature
+        const geoZoneCache = {};        // zoneId -> GeoJSON FeatureCollection
+        let lastPolygonRenderKey = null; // 不要なポリゴン再描画を防ぐためのキャッシュキー
+        let pendingSliderRaf = null;
+        const COUNTRY_CENTERS = {
+            jp: [36.2, 138.2],
+            cn: [35.0, 105.0],
+            ru: [60.0, 88.0],
+            in: [22.0, 79.0],
+            tr: [39.2, 34.5],
+            it: [42.5, 12.5],
+            eg: [27.0, 30.8],
+            ir: [32.5, 53.5],
+            uk: [54.2, -2.5],
+            fr: [46.6, 2.2],
+            de: [51.2, 10.4],
+            es: [40.2, -3.7],
+            pt: [39.5, -8.0],
+            us: [39.5, -98.5],
+            mx: [23.5, -102.0],
+            ic: [-12.0, -73.0],
+            br: [-12.0, -51.0],
+            af: [6.0, 22.0]
+        };
+
+        /**
+         * 各年代・各勢力の歴史的推計データ（マディソン・プロジェクト等の推計をベースにした概算値）
+         * pop: 推計人口（万人）
+         * gdp: 推計経済規模（実質比較ベースの億ドル相当）
+         */
+        const HISTORICAL_METRICS = {
+            '-3000': {
+                in: { pop: 450, gdp: 16 },
+                cn: { pop: 400, gdp: 14 },
+                eg: { pop: 150, gdp: 8 },
+                ir: { pop: 120, gdp: 7 }
+            },
+            '-2000': {
+                in: { pop: 800, gdp: 32 },
+                cn: { pop: 700, gdp: 26 },
+                ir: { pop: 280, gdp: 15 },
+                eg: { pop: 250, gdp: 13 }
+            },
+            '-1500': {
+                in: { pop: 1300, gdp: 50 },
+                cn: { pop: 1100, gdp: 42 },
+                ir: { pop: 400, gdp: 20 },
+                eg: { pop: 350, gdp: 20 },
+                tr: { pop: 200, gdp: 10 },
+                af: { pop: 250, gdp: 8 }
+            },
+            '-1000': {
+                cn: { pop: 1500, gdp: 60 },
+                in: { pop: 2000, gdp: 80 },
+                eg: { pop: 300, gdp: 15 },
+                mx: { pop: 120, gdp: 4 },
+                ic: { pop: 100, gdp: 4 },
+                af: { pop: 350, gdp: 12 }
+            },
+            '-500': {
+                cn: { pop: 2500, gdp: 110 },
+                in: { pop: 3500, gdp: 150 },
+                ir: { pop: 2000, gdp: 110 },
+                it: { pop: 150, gdp: 10 },
+                mx: { pop: 180, gdp: 7 },
+                ic: { pop: 140, gdp: 5 },
+                af: { pop: 450, gdp: 16 }
+            },
+            '-221': {
+                cn: { pop: 3500, gdp: 160 },
+                in: { pop: 5000, gdp: 220 },
+                it: { pop: 600, gdp: 45 },
+                eg: { pop: 500, gdp: 30 },
+                ir: { pop: 700, gdp: 35 },
+                mx: { pop: 220, gdp: 9 },
+                ic: { pop: 180, gdp: 7 },
+                af: { pop: 550, gdp: 20 }
+            },
+            '1': {
+                cn: { pop: 5900, gdp: 265 },
+                in: { pop: 7500, gdp: 330 },
+                it: { pop: 4500, gdp: 255 },
+                ir: { pop: 800, gdp: 40 },
+                tr: { pop: 750, gdp: 40 },
+                jp: { pop: 80, gdp: 3 },
+                mx: { pop: 260, gdp: 11 },
+                ic: { pop: 200, gdp: 8 },
+                af: { pop: 650, gdp: 25 }
+            },
+            '100': {
+                cn: { pop: 6000, gdp: 270 },
+                in: { pop: 7500, gdp: 330 },
+                it: { pop: 5500, gdp: 310 },
+                ir: { pop: 800, gdp: 40 },
+                tr: { pop: 800, gdp: 42 },
+                jp: { pop: 100, gdp: 4 },
+                mx: { pop: 300, gdp: 12 },
+                ic: { pop: 220, gdp: 9 },
+                af: { pop: 700, gdp: 28 }
+            },
+            '250': {
+                cn: { pop: 4500, gdp: 195 },
+                in: { pop: 7500, gdp: 330 },
+                it: { pop: 5000, gdp: 260 },
+                ir: { pop: 900, gdp: 45 },
+                tr: { pop: 700, gdp: 35 },
+                jp: { pop: 150, gdp: 6 },
+                mx: { pop: 380, gdp: 15 },
+                ic: { pop: 250, gdp: 10 },
+                af: { pop: 800, gdp: 32 }
+            },
+            '400': {
+                cn: { pop: 5000, gdp: 215 },
+                in: { pop: 7800, gdp: 345 },
+                it: { pop: 3500, gdp: 175 },
+                ir: { pop: 1000, gdp: 50 },
+                tr: { pop: 750, gdp: 38 },
+                fr: { pop: 500, gdp: 22 },
+                de: { pop: 350, gdp: 15 },
+                es: { pop: 400, gdp: 18 },
+                jp: { pop: 200, gdp: 8 },
+                mx: { pop: 450, gdp: 18 },
+                ic: { pop: 280, gdp: 11 },
+                af: { pop: 1100, gdp: 44 }
+            },
+            '600': {
+                cn: { pop: 5500, gdp: 250 },
+                in: { pop: 7500, gdp: 335 },
+                it: { pop: 2200, gdp: 115 },
+                ir: { pop: 1100, gdp: 58 },
+                fr: { pop: 750, gdp: 34 },
+                es: { pop: 400, gdp: 18 },
+                tr: { pop: 600, gdp: 30 },
+                jp: { pop: 350, gdp: 15 },
+                mx: { pop: 520, gdp: 21 },
+                ic: { pop: 320, gdp: 13 },
+                af: { pop: 1300, gdp: 52 }
+            },
+            '750': {
+                cn: { pop: 6000, gdp: 290 },
+                in: { pop: 7500, gdp: 335 },
+                ir: { pop: 3000, gdp: 195 },
+                fr: { pop: 1100, gdp: 52 },
+                tr: { pop: 700, gdp: 36 },
+                it: { pop: 450, gdp: 24 },
+                jp: { pop: 500, gdp: 22 },
+                mx: { pop: 580, gdp: 24 },
+                ic: { pop: 360, gdp: 15 },
+                af: { pop: 1500, gdp: 62 }
+            },
+            '1050': {
+                cn: { pop: 7500, gdp: 420 },
+                in: { pop: 7800, gdp: 355 },
+                tr: { pop: 1200, gdp: 72 },
+                eg: { pop: 700, gdp: 45 },
+                de: { pop: 900, gdp: 45 },
+                fr: { pop: 700, gdp: 35 },
+                ru: { pop: 600, gdp: 26 },
+                jp: { pop: 750, gdp: 34 },
+                it: { pop: 550, gdp: 32 },
+                es: { pop: 450, gdp: 24 },
+                ir: { pop: 500, gdp: 30 },
+                uk: { pop: 200, gdp: 11 },
+                mx: { pop: 600, gdp: 25 },
+                ic: { pop: 450, gdp: 18 },
+                af: { pop: 2000, gdp: 85 }
+            },
+            '1280': {
+                cn: { pop: 8500, gdp: 480 },
+                in: { pop: 8800, gdp: 420 },
+                fr: { pop: 1500, gdp: 85 },
+                de: { pop: 1100, gdp: 60 },
+                it: { pop: 950, gdp: 75 },
+                eg: { pop: 850, gdp: 55 },
+                jp: { pop: 850, gdp: 42 },
+                ru: { pop: 800, gdp: 36 },
+                es: { pop: 700, gdp: 42 },
+                pt: { pop: 100, gdp: 6 },
+                ir: { pop: 700, gdp: 42 },
+                tr: { pop: 600, gdp: 34 },
+                uk: { pop: 450, gdp: 28 },
+                mx: { pop: 750, gdp: 32 },
+                ic: { pop: 700, gdp: 30 },
+                af: { pop: 2600, gdp: 115 }
+            },
+            '1500': {
+                cn: { pop: 10300, gdp: 618 },
+                in: { pop: 11000, gdp: 605 },
+                es: { pop: 2200, gdp: 145 },
+                pt: { pop: 200, gdp: 16 },
+                jp: { pop: 1540, gdp: 77 },
+                fr: { pop: 1500, gdp: 109 },
+                tr: { pop: 1400, gdp: 84 },
+                de: { pop: 1200, gdp: 82 },
+                ru: { pop: 1200, gdp: 60 },
+                it: { pop: 1050, gdp: 115 },
+                ir: { pop: 500, gdp: 30 },
+                uk: { pop: 390, gdp: 28 },
+                af: { pop: 3200, gdp: 135 }
+            },
+            '1700': {
+                cn: { pop: 15000, gdp: 900 },
+                in: { pop: 16500, gdp: 908 },
+                jp: { pop: 2700, gdp: 154 },
+                tr: { pop: 2400, gdp: 145 },
+                fr: { pop: 2250, gdp: 210 },
+                es: { pop: 2250, gdp: 175 },
+                pt: { pop: 380, gdp: 32 },
+                ru: { pop: 2000, gdp: 125 },
+                de: { pop: 1500, gdp: 135 },
+                it: { pop: 1330, gdp: 146 },
+                uk: { pop: 950, gdp: 120 },
+                ir: { pop: 600, gdp: 36 },
+                af: { pop: 3800, gdp: 160 }
+            },
+            '1800': {
+                cn: { pop: 33000, gdp: 2050 },
+                in: { pop: 20000, gdp: 1100 },
+                fr: { pop: 4600, gdp: 540 },
+                ru: { pop: 3700, gdp: 270 },
+                jp: { pop: 3000, gdp: 210 },
+                es: { pop: 2800, gdp: 235 },
+                pt: { pop: 650, gdp: 52 },
+                tr: { pop: 2500, gdp: 155 },
+                uk: { pop: 1750, gdp: 365 },
+                ir: { pop: 600, gdp: 35 },
+                us: { pop: 530, gdp: 72 },
+                af: { pop: 4500, gdp: 195 }
+            },
+            '1860': {
+                cn: { pop: 38000, gdp: 2100 },
+                in: { pop: 24500, gdp: 1350 },
+                ru: { pop: 7400, gdp: 680 },
+                fr: { pop: 4800, gdp: 780 },
+                de: { pop: 3600, gdp: 620 },
+                jp: { pop: 3300, gdp: 250 },
+                us: { pop: 3150, gdp: 720 },
+                uk: { pop: 4600, gdp: 1050 },
+                it: { pop: 2500, gdp: 370 },
+                tr: { pop: 2200, gdp: 165 },
+                es: { pop: 2100, gdp: 230 },
+                pt: { pop: 700, gdp: 55 },
+                br: { pop: 840, gdp: 62 },
+                mx: { pop: 1050, gdp: 72 },
+                ir: { pop: 750, gdp: 50 },
+                eg: { pop: 550, gdp: 42 },
+                ic: { pop: 450, gdp: 28 },
+                af: { pop: 4200, gdp: 190 }
+            },
+            '1905': {
+                cn: { pop: 41000, gdp: 2250 },
+                in: { pop: 29000, gdp: 1850 },
+                ru: { pop: 14200, gdp: 1900 },
+                us: { pop: 9200, gdp: 4100 },
+                uk: { pop: 8800, gdp: 2650 },
+                fr: { pop: 8200, gdp: 1520 },
+                de: { pop: 6000, gdp: 1900 },
+                jp: { pop: 4700, gdp: 620 },
+                it: { pop: 3400, gdp: 680 },
+                tr: { pop: 2400, gdp: 240 },
+                br: { pop: 2000, gdp: 150 },
+                es: { pop: 1900, gdp: 360 },
+                mx: { pop: 1750, gdp: 245 },
+                pt: { pop: 1150, gdp: 88 },
+                eg: { pop: 1100, gdp: 105 },
+                ir: { pop: 1000, gdp: 95 },
+                ic: { pop: 750, gdp: 65 },
+                af: { pop: 1200, gdp: 60 }
+            },
+            '1920': {
+                cn: { pop: 47000, gdp: 2600 },
+                in: { pop: 31000, gdp: 2050 },
+                ru: { pop: 13800, gdp: 1250 },
+                us: { pop: 11700, gdp: 6250 },
+                uk: { pop: 9600, gdp: 2850 },
+                fr: { pop: 8600, gdp: 1650 },
+                de: { pop: 6100, gdp: 1750 },
+                jp: { pop: 5600, gdp: 950 },
+                it: { pop: 3800, gdp: 980 },
+                br: { pop: 2750, gdp: 270 },
+                es: { pop: 2130, gdp: 470 },
+                mx: { pop: 1820, gdp: 310 },
+                tr: { pop: 1380, gdp: 110 },
+                eg: { pop: 1320, gdp: 130 },
+                pt: { pop: 1300, gdp: 105 },
+                ir: { pop: 1150, gdp: 115 },
+                ic: { pop: 900, gdp: 95 },
+                af: { pop: 1350, gdp: 72 }
+            },
+            '1942': {
+                cn: { pop: 26000, gdp: 1300 },
+                in: { pop: 39000, gdp: 2600 },
+                jp: { pop: 33500, gdp: 3300 },
+                ru: { pop: 17500, gdp: 3800 },
+                de: { pop: 13000, gdp: 5600 },
+                us: { pop: 13500, gdp: 13200 },
+                uk: { pop: 8200, gdp: 3850 },
+                fr: { pop: 4200, gdp: 480 },
+                it: { pop: 4500, gdp: 1550 },
+                br: { pop: 4300, gdp: 560 },
+                es: { pop: 2620, gdp: 550 },
+                mx: { pop: 2550, gdp: 480 },
+                tr: { pop: 1820, gdp: 280 },
+                eg: { pop: 1750, gdp: 185 },
+                pt: { pop: 1650, gdp: 160 },
+                ir: { pop: 1500, gdp: 210 },
+                ic: { pop: 1250, gdp: 185 },
+                af: { pop: 1700, gdp: 95 }
+            },
+            '1960': {
+                cn: { pop: 66700, gdp: 4500 },
+                in: { pop: 45000, gdp: 3400 },
+                af: { pop: 21000, gdp: 2200 },
+                ru: { pop: 21400, gdp: 8600 },
+                us: { pop: 18070, gdp: 20800 },
+                jp: { pop: 9400, gdp: 3850 },
+                de: { pop: 7280, gdp: 5300 },
+                br: { pop: 7220, gdp: 1750 },
+                uk: { pop: 5240, gdp: 4550 },
+                it: { pop: 5020, gdp: 3050 },
+                fr: { pop: 4570, gdp: 3550 },
+                mx: { pop: 4650, gdp: 1450 },
+                es: { pop: 3040, gdp: 1050 },
+                tr: { pop: 2780, gdp: 680 },
+                eg: { pop: 2700, gdp: 420 },
+                ir: { pop: 2190, gdp: 560 },
+                pt: { pop: 2100, gdp: 360 },
+                ic: { pop: 1800, gdp: 460 }
+            },
+            '1992': {
+                cn: { pop: 116500, gdp: 25000 },
+                in: { pop: 89000, gdp: 12000 },
+                af: { pop: 52000, gdp: 6200 },
+                us: { pop: 25650, gdp: 65000 },
+                br: { pop: 15500, gdp: 8200 },
+                ru: { pop: 14850, gdp: 11000 },
+                jp: { pop: 12420, gdp: 38500 },
+                mx: { pop: 10700, gdp: 6900 },
+                de: { pop: 8060, gdp: 21200 },
+                eg: { pop: 5900, gdp: 1800 },
+                tr: { pop: 5800, gdp: 3400 },
+                ir: { pop: 5800, gdp: 2600 },
+                uk: { pop: 5760, gdp: 11800 },
+                fr: { pop: 5730, gdp: 14000 },
+                it: { pop: 5680, gdp: 13200 },
+                es: { pop: 3910, gdp: 6300 },
+                ic: { pop: 4000, gdp: 1600 },
+                pt: { pop: 1000, gdp: 1100 }
+            },
+            '2024': {
+                in: { pop: 144000, gdp: 39000 },
+                cn: { pop: 141000, gdp: 185000 },
+                af: { pop: 112000, gdp: 21000 },
+                us: { pop: 34000, gdp: 288000 },
+                br: { pop: 21200, gdp: 22000 },
+                mx: { pop: 16600, gdp: 20200 },
+                ru: { pop: 14400, gdp: 20500 },
+                jp: { pop: 12400, gdp: 41000 },
+                eg: { pop: 11500, gdp: 3800 },
+                ir: { pop: 9000, gdp: 4200 },
+                tr: { pop: 8600, gdp: 13000 },
+                de: { pop: 8400, gdp: 46000 },
+                uk: { pop: 6800, gdp: 35000 },
+                fr: { pop: 6800, gdp: 31500 },
+                ic: { pop: 6500, gdp: 5000 },
+                it: { pop: 5900, gdp: 23500 },
+                es: { pop: 4800, gdp: 17000 },
+                pt: { pop: 1050, gdp: 3000 }
+            },
+            '2026': {
+                in: { pop: 146500, gdp: 45000 },
+                cn: { pop: 140500, gdp: 198000 },
+                af: { pop: 118000, gdp: 23500 },
+                us: { pop: 34300, gdp: 310000 },
+                br: { pop: 21400, gdp: 23500 },
+                mx: { pop: 16900, gdp: 21800 },
+                ru: { pop: 14350, gdp: 22000 },
+                jp: { pop: 12300, gdp: 43000 },
+                eg: { pop: 11800, gdp: 4100 },
+                ir: { pop: 9200, gdp: 4500 },
+                tr: { pop: 8700, gdp: 14500 },
+                de: { pop: 8400, gdp: 49000 },
+                uk: { pop: 6900, gdp: 38000 },
+                fr: { pop: 6850, gdp: 33500 },
+                ic: { pop: 6650, gdp: 5400 },
+                it: { pop: 5880, gdp: 25000 },
+                es: { pop: 4880, gdp: 18500 },
+                pt: { pop: 1060, gdp: 3250 }
+            }
+        };
+
+        /**
+         * 2026年〜2100年の将来推計アンカーデータ（中位推計 / 悲観推計）
+         * 国連世界人口推計（WPP）中位・低位および長期GDP予測モデルをベースにした概算値
+         * pop: 推計人口（万人）、gdp: 推計実質経済規模（億ドル相当）
+         */
+        const FUTURE_METRICS = {
+            medium: {
+                2026: HISTORICAL_METRICS['2026'],
+                2050: {
+                    in: { pop: 168000, gdp: 220000 },
+                    cn: { pop: 126000, gdp: 380000 },
+                    af: { pop: 195000, gdp: 95000 },
+                    us: { pop: 38000, gdp: 450000 },
+                    br: { pop: 21800, gdp: 56000 },
+                    mx: { pop: 19000, gdp: 52000 },
+                    eg: { pop: 16000, gdp: 18000 },
+                    ru: { pop: 13400, gdp: 30000 },
+                    jp: { pop: 10400, gdp: 48000 },
+                    ir: { pop: 10000, gdp: 11000 },
+                    tr: { pop: 9100, gdp: 34000 },
+                    de: { pop: 8000, gdp: 58000 },
+                    ic: { pop: 7800, gdp: 14500 },
+                    uk: { pop: 7200, gdp: 52000 },
+                    fr: { pop: 6900, gdp: 45000 },
+                    it: { pop: 5150, gdp: 28000 },
+                    es: { pop: 4550, gdp: 22500 },
+                    pt: { pop: 940, gdp: 4000 }
+                },
+                2075: {
+                    af: { pop: 265000, gdp: 240000 },
+                    in: { pop: 165000, gdp: 480000 },
+                    cn: { pop: 94000, gdp: 460000 },
+                    us: { pop: 40500, gdp: 620000 },
+                    br: { pop: 19500, gdp: 92000 },
+                    eg: { pop: 18800, gdp: 45000 },
+                    mx: { pop: 18500, gdp: 85000 },
+                    ru: { pop: 12800, gdp: 38000 },
+                    ir: { pop: 9200, gdp: 18500 },
+                    jp: { pop: 8600, gdp: 52000 },
+                    tr: { pop: 8400, gdp: 55000 },
+                    ic: { pop: 7900, gdp: 26000 },
+                    de: { pop: 7400, gdp: 66000 },
+                    uk: { pop: 7100, gdp: 66000 },
+                    fr: { pop: 6600, gdp: 55000 },
+                    it: { pop: 4300, gdp: 30000 },
+                    es: { pop: 3850, gdp: 25000 },
+                    pt: { pop: 800, gdp: 4500 }
+                },
+                2100: {
+                    af: { pop: 310000, gdp: 450000 },
+                    in: { pop: 150000, gdp: 680000 },
+                    cn: { pop: 65000, gdp: 440000 },
+                    us: { pop: 42000, gdp: 780000 },
+                    eg: { pop: 20200, gdp: 82000 },
+                    br: { pop: 16500, gdp: 115000 },
+                    mx: { pop: 16200, gdp: 105000 },
+                    ru: { pop: 12200, gdp: 42000 },
+                    ir: { pop: 8000, gdp: 23000 },
+                    jp: { pop: 7500, gdp: 54000 },
+                    tr: { pop: 7400, gdp: 68000 },
+                    ic: { pop: 7200, gdp: 36000 },
+                    de: { pop: 7000, gdp: 72000 },
+                    uk: { pop: 6900, gdp: 78000 },
+                    fr: { pop: 6300, gdp: 64000 },
+                    it: { pop: 3600, gdp: 31000 },
+                    es: { pop: 3300, gdp: 26500 },
+                    pt: { pop: 700, gdp: 4800 }
+                }
+            },
+            pessimistic: {
+                2026: HISTORICAL_METRICS['2026'],
+                2050: {
+                    af: { pop: 175000, gdp: 48000 },
+                    in: { pop: 155000, gdp: 125000 },
+                    cn: { pop: 115000, gdp: 245000 },
+                    us: { pop: 34500, gdp: 340000 },
+                    br: { pop: 20000, gdp: 33000 },
+                    mx: { pop: 17200, gdp: 31000 },
+                    eg: { pop: 14500, gdp: 9500 },
+                    ru: { pop: 12000, gdp: 18000 },
+                    jp: { pop: 9500, gdp: 35000 },
+                    ir: { pop: 9000, gdp: 6000 },
+                    tr: { pop: 8200, gdp: 20000 },
+                    de: { pop: 7200, gdp: 44000 },
+                    ic: { pop: 7000, gdp: 8500 },
+                    uk: { pop: 6500, gdp: 38000 },
+                    fr: { pop: 6300, gdp: 33000 },
+                    it: { pop: 4600, gdp: 21000 },
+                    es: { pop: 4050, gdp: 16500 },
+                    pt: { pop: 840, gdp: 2900 }
+                },
+                2075: {
+                    af: { pop: 215000, gdp: 95000 },
+                    in: { pop: 138000, gdp: 225000 },
+                    cn: { pop: 72000, gdp: 235000 },
+                    us: { pop: 33000, gdp: 375000 },
+                    br: { pop: 16000, gdp: 44000 },
+                    eg: { pop: 15500, gdp: 18000 },
+                    mx: { pop: 15000, gdp: 41000 },
+                    ru: { pop: 10000, gdp: 17000 },
+                    ir: { pop: 7400, gdp: 7800 },
+                    jp: { pop: 6800, gdp: 29000 },
+                    tr: { pop: 6800, gdp: 26000 },
+                    ic: { pop: 6300, gdp: 12000 },
+                    de: { pop: 6000, gdp: 41000 },
+                    uk: { pop: 5800, gdp: 39000 },
+                    fr: { pop: 5400, gdp: 33000 },
+                    it: { pop: 3400, gdp: 18000 },
+                    es: { pop: 3050, gdp: 15000 },
+                    pt: { pop: 640, gdp: 2600 }
+                },
+                2100: {
+                    af: { pop: 230000, gdp: 150000 },
+                    in: { pop: 112000, gdp: 285000 },
+                    cn: { pop: 44000, gdp: 195000 },
+                    us: { pop: 31000, gdp: 400000 },
+                    eg: { pop: 15200, gdp: 26000 },
+                    br: { pop: 12000, gdp: 48000 },
+                    mx: { pop: 11800, gdp: 44000 },
+                    ru: { pop: 8500, gdp: 15000 },
+                    ir: { pop: 5800, gdp: 8500 },
+                    tr: { pop: 5400, gdp: 28000 },
+                    jp: { pop: 5200, gdp: 24000 },
+                    ic: { pop: 5200, gdp: 14500 },
+                    uk: { pop: 5200, gdp: 38000 },
+                    de: { pop: 5100, gdp: 38000 },
+                    fr: { pop: 4700, gdp: 32000 },
+                    it: { pop: 2600, gdp: 15500 },
+                    es: { pop: 2400, gdp: 13500 },
+                    pt: { pop: 510, gdp: 2300 }
+                }
+            }
+        };
+
+        const FUTURE_ANCHOR_YEARS = [2026, 2050, 2075, 2100];
+
+        function interpolateFutureMetric(year, countryCode, scenario) {
+            const table = FUTURE_METRICS[scenario] || FUTURE_METRICS.medium;
+            const clampedYear = Math.max(2026, Math.min(2100, year));
+
+            let y0 = FUTURE_ANCHOR_YEARS[0];
+            let y1 = FUTURE_ANCHOR_YEARS[FUTURE_ANCHOR_YEARS.length - 1];
+            for (let i = 0; i < FUTURE_ANCHOR_YEARS.length - 1; i++) {
+                if (clampedYear >= FUTURE_ANCHOR_YEARS[i] && clampedYear <= FUTURE_ANCHOR_YEARS[i + 1]) {
+                    y0 = FUTURE_ANCHOR_YEARS[i];
+                    y1 = FUTURE_ANCHOR_YEARS[i + 1];
+                    break;
+                }
+            }
+
+            const m0 = table[y0] && table[y0][countryCode];
+            const m1 = table[y1] && table[y1][countryCode];
+            if (!m0 || !m1) return m0 || m1 || null;
+            if (y0 === y1) return m0;
+
+            const t = (clampedYear - y0) / (y1 - y0);
+            return {
+                pop: Math.round(m0.pop + (m1.pop - m0.pop) * t),
+                gdp: Math.round(m0.gdp + (m1.gdp - m0.gdp) * t)
+            };
+        }
+
+        function formatPopulation(man) {
+            if (!man) return 'データなし';
+            if (man >= 10000) {
+                return `約 ${(man / 10000).toFixed(2)} 億人`;
+            }
+            return `約 ${man.toLocaleString()} 万人`;
+        }
+
+        function formatGdp(oku) {
+            if (!oku) return 'データなし';
+            if (oku >= 10000) {
+                return `約 ${(oku / 10000).toFixed(2)} 兆ドル`;
+            }
+            return `約 ${oku.toLocaleString()} 億ドル`;
+        }
+
+        function getMetricForCountry(timelineYear, countryCode, currentYear = timelineYear, scenario = currentScenario) {
+            if (currentYear > 2026) {
+                return interpolateFutureMetric(currentYear, countryCode, scenario);
+            }
+            const yearMetrics = HISTORICAL_METRICS[String(timelineYear)];
+            return yearMetrics ? yearMetrics[countryCode] || null : null;
+        }
+
+        /**
+         * 時代ごとの「同盟・同志国」区分を返す
+         */
+        function getAllianceInfo(countryCode, year) {
+            if (year >= 1992) {
+                if (['us', 'jp', 'uk', 'fr', 'de', 'it', 'es', 'pt'].includes(countryCode)) {
+                    return { id: 'west_allies', label: '日米欧・同志国（G7/NATO等）', color: '#2563eb' };
+                }
+                if (['cn', 'ru', 'ir'].includes(countryCode)) {
+                    return { id: 'cn_ru_ir', label: '中露・イラン連携圏', color: '#dc2626' };
+                }
+                if (countryCode === 'tr') {
+                    return { id: 'bridge', label: 'NATO加盟・独自全方位外交', color: '#f59e0b' };
+                }
+                return { id: 'global_south', label: 'グローバルサウス・多角外交', color: '#10b981' };
+            }
+            if (year >= 1946) {
+                if (['us', 'jp', 'uk', 'fr', 'de', 'it', 'es', 'pt', 'tr', 'ir'].includes(countryCode)) {
+                    return { id: 'cw_west', label: '西側陣営（NATO・日米同盟等）', color: '#2563eb' };
+                }
+                if (['ru', 'cn'].includes(countryCode)) {
+                    return { id: 'cw_east', label: '東側・社会主義陣営', color: '#dc2626' };
+                }
+                return { id: 'cw_nonaligned', label: '非同盟・中立・第三世界', color: '#10b981' };
+            }
+            if (year >= 1939) {
+                if (['jp', 'de', 'it'].includes(countryCode)) {
+                    return { id: 'ww2_axis', label: '枢軸国陣営', color: '#dc2626' };
+                }
+                if (['us', 'uk', 'ru', 'cn', 'in', 'fr', 'br', 'mx', 'eg', 'af', 'ir'].includes(countryCode)) {
+                    return { id: 'ww2_allies', label: '連合国陣営', color: '#2563eb' };
+                }
+                return { id: 'ww2_neutral', label: '中立・その他', color: '#64748b' };
+            }
+            if (year >= 1900) {
+                if (['uk', 'fr', 'ru', 'jp', 'us', 'it', 'in', 'pt'].includes(countryCode)) {
+                    return { id: 'ww1_entente', label: '協商国・日英同盟側', color: '#2563eb' };
+                }
+                if (['de', 'tr'].includes(countryCode)) {
+                    return { id: 'ww1_central', label: '同盟国側（中央同盟）', color: '#dc2626' };
+                }
+                return { id: 'ww1_neutral', label: '中立・独自勢力', color: '#64748b' };
+            }
+            if (year >= 1790 && year <= 1815) {
+                if (countryCode === 'fr') {
+                    return { id: 'nap_fr', label: 'フランス帝政・同盟圏', color: '#dc2626' };
+                }
+                if (['uk', 'ru', 'pt', 'tr'].includes(countryCode)) {
+                    return { id: 'nap_coalition', label: '対仏大同盟側', color: '#2563eb' };
+                }
+                return { id: 'nap_ind', label: '独立・独自勢力', color: '#64748b' };
+            }
+            if (year >= 1816) {
+                if (['uk', 'fr', 'pt', 'es'].includes(countryCode)) {
+                    return { id: 'c19_west', label: '西欧海洋列強', color: '#2563eb' };
+                }
+                if (['de', 'ru', 'it'].includes(countryCode)) {
+                    return { id: 'c19_cont', label: '欧州大陸列強', color: '#dc2626' };
+                }
+                return { id: 'c19_other', label: '非欧州・独立勢力', color: '#10b981' };
+            }
+            // 近世以前（近代的同盟体制以前は主要文明・勢力圏で区分）
+            if (['jp', 'cn'].includes(countryCode)) {
+                return { id: 'pre_ea', label: '東アジア圏（近代同盟以前）', color: '#eab308' };
+            }
+            if (['it', 'uk', 'fr', 'de', 'es', 'pt', 'ru'].includes(countryCode)) {
+                return { id: 'pre_eu', label: '欧州・地中海圏（近代同盟以前）', color: '#2563eb' };
+            }
+            if (['tr', 'ir', 'eg', 'in'].includes(countryCode)) {
+                return { id: 'pre_me', label: '中東・イスラム・インド圏', color: '#16a34a' };
+            }
+            return { id: 'pre_am_af', label: 'アメリカ・アフリカ独自圏', color: '#0d9488' };
+        }
+
+        /**
+         * 時代ごとの「民主国・専制国」区分を返す
+         */
+        function getRegimeInfo(countryCode, year) {
+            if (year >= 1992) {
+                if (['jp', 'us', 'uk', 'fr', 'de', 'it', 'es', 'pt', 'in', 'br'].includes(countryCode)) {
+                    return { id: 'demo', label: '民主主義国', color: '#2563eb' };
+                }
+                if (['cn', 'ru', 'ir', 'eg'].includes(countryCode)) {
+                    return { id: 'auto', label: '専制・権威主義国', color: '#dc2626' };
+                }
+                return { id: 'hybrid', label: '混合体制・地域混在', color: '#f59e0b' };
+            }
+            if (year >= 1946) {
+                if (['jp', 'us', 'uk', 'fr', 'de', 'it', 'in'].includes(countryCode)) {
+                    return { id: 'demo', label: '民主主義国', color: '#2563eb' };
+                }
+                if (['cn', 'ru', 'es', 'pt', 'eg', 'ir'].includes(countryCode)) {
+                    return { id: 'auto', label: '専制・権威主義・一党体制', color: '#dc2626' };
+                }
+                return { id: 'hybrid', label: '混合体制・移行期', color: '#f59e0b' };
+            }
+            if (year >= 1930) {
+                if (['us', 'uk', 'fr'].includes(countryCode)) {
+                    return { id: 'demo', label: '民主主義国', color: '#2563eb' };
+                }
+                if (['in', 'mx', 'tr', 'ic', 'eg'].includes(countryCode)) {
+                    return { id: 'hybrid', label: '制限民主・移行期', color: '#f59e0b' };
+                }
+                return { id: 'auto', label: '専制・全体主義・軍部主導', color: '#dc2626' };
+            }
+            if (year >= 1850) {
+                if (['us', 'uk', 'fr'].includes(countryCode)) {
+                    return { id: 'demo', label: '民主主義・議会制', color: '#2563eb' };
+                }
+                if (['jp', 'de', 'it', 'es', 'pt', 'br', 'mx', 'ic'].includes(countryCode) || (countryCode === 'tr' && year >= 1920)) {
+                    return { id: 'hybrid', label: '立憲君主制・制限選挙', color: '#f59e0b' };
+                }
+                return { id: 'auto', label: '専制君主・権威主義', color: '#dc2626' };
+            }
+            if (year >= 1776) {
+                if (['us', 'uk'].includes(countryCode)) {
+                    return { id: 'demo', label: '初期民主主義・議会制', color: '#2563eb' };
+                }
+                if (countryCode === 'fr') {
+                    return { id: 'hybrid', label: '革命・立憲移行期', color: '#f59e0b' };
+                }
+                return { id: 'trad', label: '絶対王政・伝統的専制王朝', color: '#7c3aed' };
+            }
+            if (countryCode === 'it' && year >= -509 && year <= -27) {
+                return { id: 'ancient_rep', label: '古代共和制（限定的市民政）', color: '#0ea5e9' };
+            }
+            return { id: 'trad', label: '伝統的王朝・古代帝国', color: '#7c3aed' };
+        }
+
+        /**
+         * 現在の色分けモードに応じた表示色と分類ラベルを取得
+         */
+        function getDisplayStyleInfo(countryCode, year) {
+            if (currentColorMode === 'alliance') {
+                const info = getAllianceInfo(countryCode, year);
+                return { color: info.color, badgeTitle: '同盟・同志国区分', badgeLabel: info.label, id: info.id };
+            }
+            if (currentColorMode === 'regime') {
+                const info = getRegimeInfo(countryCode, year);
+                return { color: info.color, badgeTitle: '政治体制区分', badgeLabel: info.label, id: info.id };
+            }
+            return { color: COUNTRY_DEFS[countryCode].color, badgeTitle: null, badgeLabel: null, id: countryCode };
+        }
+
+        /**
+         * 色分けモードに合わせて凡例を更新する
+         */
+        function updateMapLegend(timelineData, currentYear) {
+            const legendEl = document.getElementById('mapLegend');
+            if (!legendEl) return;
+
+            if (currentColorMode === 'country') {
+                legendEl.innerHTML = `
+                    <div class="legend-item"><div class="color-box bg-red-600"></div><span>日本</span></div>
+                    <div class="legend-item"><div class="color-box bg-yellow-500"></div><span>中国</span></div>
+                    <div class="legend-item"><div class="color-box bg-blue-600"></div><span>ロシア</span></div>
+                    <div class="legend-item"><div class="color-box bg-orange-500"></div><span>インド</span></div>
+                    <div class="legend-item"><div class="color-box bg-fuchsia-600"></div><span>イラン</span></div>
+                    <div class="legend-item"><div class="color-box bg-green-600"></div><span>トルコ</span></div>
+                    <div class="legend-item"><div class="color-box bg-purple-600"></div><span>伊/ローマ</span></div>
+                    <div class="legend-item"><div class="color-box bg-cyan-600"></div><span>エジプト</span></div>
+                    <div class="legend-item"><div class="color-box" style="background:#000080"></div><span>英</span></div>
+                    <div class="legend-item"><div class="color-box" style="background:#0055ff"></div><span>仏</span></div>
+                    <div class="legend-item"><div class="color-box" style="background:#333333"></div><span>独</span></div>
+                    <div class="legend-item"><div class="color-box" style="background:#d97706"></div><span>西</span></div>
+                    <div class="legend-item"><div class="color-box" style="background:#059669"></div><span>葡</span></div>
+                    <div class="legend-item"><div class="color-box" style="background:#2563eb"></div><span>米国</span></div>
+                    <div class="legend-item"><div class="color-box" style="background:#15803d"></div><span>メキシコ/マヤ</span></div>
+                    <div class="legend-item"><div class="color-box" style="background:#b45309"></div><span>アンデス/インカ</span></div>
+                    <div class="legend-item"><div class="color-box" style="background:#84cc16"></div><span>ブラジル</span></div>
+                    <div class="legend-item"><div class="color-box" style="background:#0d9488"></div><span>アフリカ</span></div>
+                `;
+                return;
+            }
+
+            const seen = new Map();
+            Object.keys(COUNTRY_DEFS).forEach(code => {
+                if (!timelineData[code] || timelineData[code].length === 0) return;
+                const info = getDisplayStyleInfo(code, currentYear);
+                if (!seen.has(info.id)) {
+                    seen.set(info.id, info);
+                }
+            });
+
+            const modeHeader = currentColorMode === 'alliance'
+                ? '<span class="font-bold text-indigo-700 mr-1">🤝 同盟・同志国:</span>'
+                : '<span class="font-bold text-indigo-700 mr-1">⚖️ 民主・専制:</span>';
+
+            legendEl.innerHTML = modeHeader + Array.from(seen.values()).map(info => `
+                <div class="legend-item">
+                    <div class="color-box" style="background:${info.color}; opacity: 0.9;"></div>
+                    <span class="font-medium text-slate-700">${info.badgeLabel}</span>
+                </div>
+            `).join('');
+        }
+
+        // 各歴史的ゾーンと実国境データ（ISO 3166-1 数値コード + 必要に応じてBBox切り抜き）の対応定義
+        const ZONE_GEO_RULES = {
+            // 日本
+            jp_main: [{ id: '392', bbox: [128, 30, 146, 41.55] }],
+            jp_hokkaido: [{ id: '392', bbox: [139, 41.4, 146, 46] }],
+            jp_okinawa: [{ id: '392', bbox: [122, 23, 131, 30] }],
+            jp_korea: [{ id: '410' }, { id: '408' }],
+            jp_taiwan: [{ id: '158' }],
+            jp_sakhalin_s: [{ id: '643', bbox: [141, 45.5, 146, 50.2] }],
+            // 中国
+            cn_core: [{ id: '156', bbox: [98, 18, 125, 41.5] }],
+            cn_extended_w: [{ id: '156', bbox: [73, 35, 98, 50] }],
+            cn_tibet: [{ id: '156', bbox: [78, 26, 98, 35] }],
+            cn_manchuria: [{ id: '156', bbox: [117, 41.5, 136, 54] }],
+            cn_mongolia: [{ id: '496' }, { id: '156', bbox: [98, 41.5, 117, 46] }],
+            cn_taiwan: [{ id: '158' }],
+            // ロシア・ソ連
+            ru_europe: [{ id: '643', bbox: [19, 41, 60, 86] }],
+            ru_expansion_w: [
+                { id: '246' }, { id: '233' }, { id: '428' }, { id: '440' },
+                { id: '112' }, { id: '804' }, { id: '616' }, { id: '498' }
+            ],
+            ru_siberia_w: [{ id: '643', bbox: [60, 48, 90, 86] }],
+            ru_siberia_e: [
+                { id: '643', bbox: [90, 48, 180, 86] },
+                { id: '643', bbox: [-180, 60, -168, 72] }
+            ],
+            ru_central_asia: [
+                { id: '398' }, { id: '860' }, { id: '795' }, { id: '417' }, { id: '762' }
+            ],
+            ru_alaska: [{ id: '840', bbox: [-180, 51, -129, 72] }],
+            ru_manchuria_outer: [{ id: '643', bbox: [130, 42, 142, 55] }],
+            // インド
+            in_north: [{ id: '356', bbox: [68, 21, 98, 38] }, { id: '050' }, { id: '524' }],
+            in_south: [{ id: '356', bbox: [68, 6, 98, 21] }, { id: '144' }],
+            in_pakistan: [{ id: '586' }],
+            // トルコ・オスマン
+            tr_anatolia: [{ id: '792' }],
+            tr_balkans: [
+                { id: '300' }, { id: '100' }, { id: '642' }, { id: '688' },
+                { id: '070' }, { id: '008' }, { id: '807' }, { id: '499' },
+                { id: '191' }, { id: '348' }
+            ],
+            tr_levant: [{ id: '760' }, { id: '400' }, { id: '376' }, { id: '275' }, { id: '422' }],
+            // ローマ・イタリア
+            it_italy: [{ id: '380' }],
+            it_europe_w: [{ id: '056' }, { id: '528' }, { id: '756' }, { id: '442' }],
+            it_med_e: [
+                { id: '788' }, { id: '434' },
+                { id: '012', bbox: [-9, 30, 12, 38] },
+                { id: '504', bbox: [-10, 31, 0, 36] }
+            ],
+            // エジプト
+            eg_core: [{ id: '818', bbox: [24, 21, 32.6, 32] }],
+            eg_sinai: [{ id: '818', bbox: [32.5, 27, 35.5, 32] }],
+            // イラン・イスラム
+            ir_iran: [{ id: '364' }],
+            ir_meso: [{ id: '368' }, { id: '414' }],
+            ir_arabia: [{ id: '682' }, { id: '887' }, { id: '512' }, { id: '784' }, { id: '634' }],
+            // ヨーロッパ主要国
+            uk_britain: [{ id: '826' }, { id: '372' }],
+            fr_france: [{ id: '250', bbox: [-6, 41, 10, 52] }],
+            de_germany: [{ id: '276' }, { id: '040' }, { id: '203' }],
+            es_spain: [{ id: '724', bbox: [-10, 35, 5, 44] }],
+            pt_portugal: [{ id: '620' }],
+            // アメリカ大陸
+            na_east: [{ id: '840', bbox: [-85, 30, -66, 48] }],
+            na_south: [{ id: '840', bbox: [-105, 24, -80, 36.5] }],
+            na_midwest: [{ id: '840', bbox: [-105, 36.5, -85, 50] }],
+            na_west: [{ id: '840', bbox: [-126, 31, -105, 50] }],
+            na_hawaii: [{ id: '840', bbox: [-162, 18, -154, 23] }],
+            na_canada: [{ id: '124' }],
+            na_caribbean: [{ id: '192' }, { id: '332' }, { id: '214' }, { id: '388' }],
+            mx_core: [{ id: '484' }],
+            mx_maya: [{ id: '320' }, { id: '084' }, { id: '340' }, { id: '222' }],
+            sa_andes: [{ id: '604' }, { id: '068' }, { id: '218' }],
+            sa_north: [{ id: '170' }, { id: '862' }, { id: '328' }, { id: '740' }],
+            sa_east: [{ id: '076' }],
+            sa_south: [{ id: '032' }, { id: '152' }, { id: '858' }, { id: '600' }],
+            // アジア・オセアニア植民地
+            oc_aus: [{ id: '036' }, { id: '554' }],
+            se_indochina: [{ id: '704' }, { id: '418' }, { id: '116' }],
+            se_philippines: [{ id: '608' }],
+            se_uk_malaya: [{ id: '104' }, { id: '458' }],
+            // アフリカ主要地域
+            af_ethiopia: [{ id: '231' }, { id: '232' }],
+            af_west: [{ id: '466' }, { id: '566' }, { id: '288' }, { id: '686' }, { id: '384' }, { id: '854' }, { id: '562' }],
+            af_south: [{ id: '710' }, { id: '072' }, { id: '716' }, { id: '516' }],
+            af_maghreb: [{ id: '012' }, { id: '504' }, { id: '788' }],
+            af_east_uk: [{ id: '729' }, { id: '404' }, { id: '800' }, { id: '834' }],
+            af_pt: [{ id: '024' }, { id: '508' }],
+            af_madagascar: [{ id: '450' }]
+        };
+
+        /**
+         * 日付変更線（±180°）を跨ぐポリゴンリングを連続した経度に補正する
+         */
+        function unwrapAntimeridianRing(ring) {
+            if (!ring || ring.length < 2) return ring;
+            let crosses = false;
+            for (let i = 1; i < ring.length; i++) {
+                if (Math.abs(ring[i][0] - ring[i - 1][0]) > 180) {
+                    crosses = true;
+                    break;
+                }
+            }
+            if (!crosses) return ring;
+
+            // 頂点が多い側の半球に揃えてアンラップする
+            let eastCount = 0;
+            let westCount = 0;
+            for (const p of ring) {
+                if (p[0] >= 0) eastCount++;
+                else westCount++;
+            }
+
+            if (eastCount >= westCount) {
+                return ring.map(p => [p[0] < 0 ? p[0] + 360 : p[0], p[1]]);
+            } else {
+                return ring.map(p => [p[0] > 0 ? p[0] - 360 : p[0], p[1]]);
+            }
+        }
+
+        /**
+         * Sutherland-Hodgman法でポリゴンリング([lng, lat][])を矩形BBox内にクリッピングする
+         */
+        function clipRingToBBox(ring, bbox) {
+            const [minX, minY, maxX, maxY] = bbox;
+            let output = ring.slice();
+            if (output.length > 1 && output[0][0] === output[output.length - 1][0] && output[0][1] === output[output.length - 1][1]) {
+                output.pop();
+            }
+
+            const edges = [
+                {
+                    inside: p => p[0] >= minX,
+                    intersect: (a, b) => {
+                        const dx = b[0] - a[0];
+                        return Math.abs(dx) < 1e-12 ? [minX, a[1]] : [minX, a[1] + (b[1] - a[1]) * (minX - a[0]) / dx];
+                    }
+                },
+                {
+                    inside: p => p[0] <= maxX,
+                    intersect: (a, b) => {
+                        const dx = b[0] - a[0];
+                        return Math.abs(dx) < 1e-12 ? [maxX, a[1]] : [maxX, a[1] + (b[1] - a[1]) * (maxX - a[0]) / dx];
+                    }
+                },
+                {
+                    inside: p => p[1] >= minY,
+                    intersect: (a, b) => {
+                        const dy = b[1] - a[1];
+                        return Math.abs(dy) < 1e-12 ? [a[0], minY] : [a[0] + (b[0] - a[0]) * (minY - a[1]) / dy, minY];
+                    }
+                },
+                {
+                    inside: p => p[1] <= maxY,
+                    intersect: (a, b) => {
+                        const dy = b[1] - a[1];
+                        return Math.abs(dy) < 1e-12 ? [a[0], maxY] : [a[0] + (b[0] - a[0]) * (maxY - a[1]) / dy, maxY];
+                    }
+                }
+            ];
+
+            for (const edge of edges) {
+                const input = output;
+                output = [];
+                if (input.length === 0) break;
+                let s = input[input.length - 1];
+                for (const e of input) {
+                    const eIn = edge.inside(e);
+                    const sIn = edge.inside(s);
+                    if (eIn) {
+                        if (!sIn) output.push(edge.intersect(s, e));
+                        output.push(e);
+                    } else if (sIn) {
+                        output.push(edge.intersect(s, e));
+                    }
+                    s = e;
+                }
+            }
+
+            if (output.length < 3) return null;
+            output.push(output[0]);
+            return output;
+        }
+
+        function clipFeatureToBBox(feature, bbox) {
+            if (!bbox) return feature;
+            const geom = feature.geometry;
+            if (!geom) return null;
+
+            const polygons = geom.type === 'Polygon' ? [geom.coordinates] :
+                             geom.type === 'MultiPolygon' ? geom.coordinates : [];
+            const clippedPolys = [];
+
+            for (const poly of polygons) {
+                const unwrappedOuter = unwrapAntimeridianRing(poly[0]);
+
+                // 西半球用BBoxに対して東半球側(180°超)にアンラップされたリングを処理する場合の補正
+                let targetBBox = bbox;
+                let shiftLng = 0;
+                const hasOver180 = unwrappedOuter.some(p => p[0] > 180);
+                if (hasOver180 && bbox[2] <= 0) {
+                    targetBBox = [bbox[0] + 360, bbox[1], bbox[2] + 360, bbox[3]];
+                    shiftLng = -360;
+                }
+
+                let clippedOuter = clipRingToBBox(unwrappedOuter, targetBBox);
+                if (!clippedOuter) continue;
+                if (shiftLng !== 0) {
+                    clippedOuter = clippedOuter.map(p => [p[0] + shiftLng, p[1]]);
+                }
+
+                const rings = [clippedOuter];
+                for (let i = 1; i < poly.length; i++) {
+                    const unwrappedHole = unwrapAntimeridianRing(poly[i]);
+                    let hole = clipRingToBBox(unwrappedHole, targetBBox);
+                    if (hole) {
+                        if (shiftLng !== 0) {
+                            hole = hole.map(p => [p[0] + shiftLng, p[1]]);
+                        }
+                        rings.push(hole);
+                    }
+                }
+                clippedPolys.push(rings);
+            }
+
+            if (clippedPolys.length === 0) return null;
+            return {
+                type: 'Feature',
+                properties: feature.properties || {},
+                geometry: {
+                    type: 'MultiPolygon',
+                    coordinates: clippedPolys
+                }
+            };
+        }
+
+        function getGeoJSONForZone(zoneId) {
+            if (!countryFeaturesById) return null;
+            if (geoZoneCache[zoneId] !== undefined) return geoZoneCache[zoneId];
+
+            const rules = ZONE_GEO_RULES[zoneId];
+            if (!rules) {
+                geoZoneCache[zoneId] = null;
+                return null;
+            }
+
+            const features = [];
+            for (const rule of rules) {
+                const baseFeature = countryFeaturesById[rule.id];
+                if (!baseFeature) continue;
+                const clipped = rule.bbox ? clipFeatureToBBox(baseFeature, rule.bbox) : baseFeature;
+                if (clipped) features.push(clipped);
+            }
+
+            geoZoneCache[zoneId] = features.length > 0 ? { type: 'FeatureCollection', features } : null;
+            return geoZoneCache[zoneId];
+        }
+
+        /**
+         * Natural Earth由来の世界国境TopoJSONデータを読み込み、描画を更新する
+         */
+        async function loadRealBorders() {
+            const statusEl = document.getElementById('borderStatus');
+            if (typeof topojson === 'undefined') return;
+            if (statusEl) statusEl.classList.remove('hidden');
+
+            try {
+                const res = await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const topology = await res.json();
+                const geo = topojson.feature(topology, topology.objects.countries);
+
+                countryFeaturesById = {};
+                geo.features.forEach(f => {
+                    if (f.id !== undefined && f.id !== null) {
+                        const key = String(f.id).padStart(3, '0');
+                        countryFeaturesById[key] = f;
+                    }
+                });
+
+                // 実国境データで現在の年代を再描画
+                updateVisualization(parseFloat(slider.value));
+                if (statusEl) {
+                    statusEl.innerText = '実国境データ適用済み';
+                    setTimeout(() => statusEl.classList.add('hidden'), 2000);
+                }
+            } catch (err) {
+                console.warn('実国境データの読み込みに失敗したため、簡易ポリゴンを使用します:', err);
+                if (statusEl) statusEl.classList.add('hidden');
+            }
+        }
+
+        /**
+         * フォールバック用ポリゴンをチャイキンの角切り法で滑らかにする
+         */
+        function smoothPolygonCoords(coords, iterations = 2) {
+            if (!coords || coords.length < 3) return coords;
+            let pts = coords.slice();
+            for (let iter = 0; iter < iterations; iter++) {
+                const next = [];
+                const n = pts.length;
+                for (let i = 0; i < n; i++) {
+                    const p0 = pts[i];
+                    const p1 = pts[(i + 1) % n];
+                    next.push([0.75 * p0[0] + 0.25 * p1[0], 0.75 * p0[1] + 0.25 * p1[1]]);
+                    next.push([0.25 * p0[0] + 0.75 * p1[0], 0.25 * p0[1] + 0.75 * p1[1]]);
+                }
+                pts = next;
+            }
+            return pts;
+        }
 
         function sliderToYear(val) {
-            if (val <= 33) {
-                const percent = val / 33;
-                return Math.round(-1000 + percent * (1800 - (-1000)));
+            if (val <= 30) {
+                const percent = val / 30;
+                return Math.round(-3000 + percent * (1800 - (-3000)));
             } else {
-                const percent = (val - 33) / (100 - 33);
-                return Math.round(1800 + percent * (2024 - 1800));
+                const percent = (val - 30) / (100 - 30);
+                return Math.round(1800 + percent * (2100 - 1800));
             }
         }
 
         function getDataForYear(year) {
-            const sorted = TIMELINE.sort((a, b) => a.year - b.year);
+            const sorted = TIMELINE.slice().sort((a, b) => a.year - b.year);
             let selected = sorted[0];
             for (let i = 0; i < sorted.length; i++) {
                 if (sorted[i].year <= year) {
@@ -620,123 +2153,485 @@
             return selected;
         }
 
+        // 地図の初期表示範囲（南米最南端〜北極圏、アラスカ付近〜日本・極東が収まるサイズ）
+        const DEFAULT_BOUNDS = [[-55, -150], [76, 175]];
+
         function initMap() {
-            map = L.map('map').setView([40, 50], 2); // Wider View
+            if (map) return;
+            if (typeof L === 'undefined') {
+                setTimeout(initMap, 150);
+                return;
+            }
 
-            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-                attribution: '&copy; OSM contributors &copy; CARTO',
-                subdomains: 'abcd',
-                maxZoom: 19
-            }).addTo(map);
+            try {
+                map = L.map('map', {
+                    preferCanvas: true,
+                    zoomSnap: 0.25,
+                    zoomDelta: 0.5,
+                    minZoom: 1.5,
+                    maxZoom: 18,
+                    worldCopyJump: true
+                });
 
-            updateVisualization(0); 
+                // APIキー不要で安定して表示できる背景地図
+                const esriGray = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+                    attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+                    maxZoom: 16
+                });
+
+                const esriTopo = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Physical_Map/MapServer/tile/{z}/{y}/{x}', {
+                    attribution: 'Tiles &copy; Esri &mdash; US National Park Service',
+                    maxZoom: 8
+                });
+
+                const osmStandard = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap contributors',
+                    maxZoom: 19
+                });
+
+                esriGray.addTo(map);
+                L.control.layers({
+                    'ライトグレー地図（推奨）': esriGray,
+                    '地形図': esriTopo,
+                    'OpenStreetMap': osmStandard
+                }).addTo(map);
+
+                map.fitBounds(DEFAULT_BOUNDS, { padding: [10, 10] });
+                setTimeout(() => {
+                    if (map) {
+                        map.invalidateSize();
+                        map.fitBounds(DEFAULT_BOUNDS, { padding: [10, 10] });
+                    }
+                }, 150);
+
+                window.addEventListener('resize', () => {
+                    if (map) map.invalidateSize();
+                });
+
+                lastPolygonRenderKey = null;
+                updateVisualization(parseFloat(slider.value));
+                loadRealBorders();
+            } catch (err) {
+                console.error('地図の初期化に失敗しました:', err);
+                const statusEl = document.getElementById('borderStatus');
+                if (statusEl) {
+                    statusEl.innerText = '地図の初期化エラー: 再読み込みしてください';
+                    statusEl.classList.remove('hidden');
+                }
+            }
+        }
+
+        function drawMetricBubbles(timelineData, currentYear) {
+            if (!map) return;
+            if (metricLayerGroup) {
+                map.removeLayer(metricLayerGroup);
+                metricLayerGroup = null;
+            }
+
+            const legendEl = document.getElementById('metricLegend');
+            const legendTitle = document.getElementById('metricLegendTitle');
+            const legendList = document.getElementById('metricLegendList');
+
+            if (currentMetricMode === 'none') {
+                if (legendEl) legendEl.classList.add('hidden');
+                return;
+            }
+
+            metricLayerGroup = L.layerGroup().addTo(map);
+            const entries = [];
+            let totalVal = 0;
+
+            Object.keys(COUNTRY_DEFS).forEach(code => {
+                // その年代に領土を持っている勢力のみ対象
+                if (!timelineData[code] || timelineData[code].length === 0) return;
+                const m = getMetricForCountry(timelineData.year, code, currentYear, currentScenario);
+                if (!m) return;
+                const val = currentMetricMode === 'pop' ? m.pop : m.gdp;
+                if (!val || val <= 0) return;
+
+                totalVal += val;
+                entries.push({ code, val, metrics: m });
+            });
+
+            if (entries.length === 0) {
+                if (legendEl) legendEl.classList.add('hidden');
+                return;
+            }
+
+            entries.sort((a, b) => b.val - a.val);
+            const maxVal = entries[0].val;
+
+            // 時代が進むにつれて最大円も緩やかに大きくし、成長感と視認性を両立
+            const eraScale = timelineData.year < 1500 ? 0.72 : (timelineData.year < 1900 ? 0.88 : 1.0);
+            const maxRadius = 42 * eraScale;
+            const minRadius = 7;
+            const isFuture = currentYear > 2026;
+            const scenarioLabel = currentScenario === 'medium' ? '中位推計' : '悲観推計';
+
+            // 面積が値に比例するよう平方根で半径を算出（大きい円を先に描画し小さい円を前面に）
+            entries.forEach(({ code, val, metrics }) => {
+                const center = COUNTRY_CENTERS[code];
+                if (!center) return;
+
+                const def = COUNTRY_DEFS[code];
+                const styleInfo = getDisplayStyleInfo(code, currentYear);
+                const activeColor = styleInfo.color;
+                const radius = minRadius + (maxRadius - minRadius) * Math.sqrt(val / maxVal);
+                const share = totalVal > 0 ? ((val / totalVal) * 100).toFixed(1) : '0.0';
+                const valText = currentMetricMode === 'pop' ? formatPopulation(val) : formatGdp(val);
+                const modeLabel = currentMetricMode === 'pop'
+                    ? (isFuture ? `予測人口(${scenarioLabel})` : '推計人口')
+                    : (isFuture ? `予測経済規模(${scenarioLabel})` : '推計経済規模');
+
+                let eraName = (timelineData.details && timelineData.details[code]) ? timelineData.details[code].name : '';
+                if (code === 'jp') {
+                    const jpEra = getJapaneseEra(currentYear);
+                    if (jpEra && !eraName.includes(jpEra)) eraName = eraName ? `${eraName} (${jpEra})` : jpEra;
+                } else if (code === 'us') {
+                    const usEra = getUsEra(currentYear);
+                    if (usEra && !eraName.includes(usEra)) eraName = eraName ? `${eraName} (${usEra})` : usEra;
+                } else if (code === 'tr') {
+                    const trEra = getTurkeyEra(currentYear);
+                    if (trEra && !eraName.includes(trEra)) eraName = eraName ? `${eraName} (${trEra})` : trEra;
+                } else if (code === 'ic') {
+                    const andesEra = getAndesEra(currentYear);
+                    if (andesEra && !eraName.includes(andesEra)) eraName = eraName ? `${eraName} (${andesEra})` : andesEra;
+                } else if (code === 'mx') {
+                    const mayaEra = getMayaMexicoEra(currentYear);
+                    if (mayaEra && !eraName.includes(mayaEra)) eraName = eraName ? `${eraName} (${mayaEra})` : mayaEra;
+                } else if (code === 'eg') {
+                    const egEra = getEgyptEra(currentYear);
+                    if (egEra && !eraName.includes(egEra)) eraName = eraName ? `${eraName} (${egEra})` : egEra;
+                } else if (code === 'af') {
+                    const afEra = getAfricaEra(currentYear);
+                    if (afEra && !eraName.includes(afEra)) eraName = eraName ? `${eraName} (${afEra})` : afEra;
+                } else if (code === 'pt') {
+                    const ptEra = getPortugalEra(currentYear);
+                    if (ptEra && !eraName.includes(ptEra)) eraName = eraName ? `${eraName} (${ptEra})` : ptEra;
+                }
+
+                const circle = L.circleMarker(center, {
+                    radius: radius,
+                    color: '#ffffff',
+                    weight: 2,
+                    fillColor: activeColor,
+                    fillOpacity: 0.78
+                }).addTo(metricLayerGroup);
+
+                const modeBadgeHtml = styleInfo.badgeLabel
+                    ? `<div class="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full text-white" style="background-color:${activeColor}">${styleInfo.badgeLabel}</div>`
+                    : '';
+
+                circle.bindTooltip(
+                    `<strong>${def.name}</strong>${styleInfo.badgeLabel ? ` [${styleInfo.badgeLabel}]` : ''}<br>${modeLabel}: ${valText} (主要勢力内 ${share}%)`,
+                    { direction: 'top', className: 'metric-tooltip', opacity: 1 }
+                );
+
+                // 将来推計時は中位・悲観の両方を比較表示
+                let compareHtml = '';
+                if (isFuture) {
+                    const otherScenario = currentScenario === 'medium' ? 'pessimistic' : 'medium';
+                    const otherLabel = otherScenario === 'medium' ? '中位推計' : '悲観推計';
+                    const otherMetrics = getMetricForCountry(timelineData.year, code, currentYear, otherScenario);
+                    if (otherMetrics) {
+                        compareHtml = `
+                            <div class="mt-2 pt-1.5 border-t border-slate-200 text-[11px] text-slate-500 space-y-0.5">
+                                <div class="font-semibold text-slate-600">参考（${otherLabel}）:</div>
+                                <div class="flex justify-between"><span>👥 人口:</span><span>${formatPopulation(otherMetrics.pop)}</span></div>
+                                <div class="flex justify-between"><span>💰 GDP:</span><span>${formatGdp(otherMetrics.gdp)}</span></div>
+                            </div>
+                        `;
+                    }
+                }
+
+                circle.bindPopup(`
+                    <div class="p-3 bg-white">
+                        <h3 class="font-bold text-lg text-slate-800 border-b pb-1 mb-2" style="border-color:${activeColor}">
+                            ${def.name}
+                            ${eraName ? `<span class="block text-sm font-normal text-gray-600">時代: ${eraName}</span>` : ''}
+                            ${modeBadgeHtml}
+                        </h3>
+                        <p class="text-xs text-gray-500 mb-2">${isFuture ? `${currentYear}年（${scenarioLabel}）` : timelineData.era}</p>
+                        <div class="bg-slate-50 rounded-lg p-2 space-y-1 text-xs border border-slate-200">
+                            <div class="flex justify-between"><span class="text-slate-600">👥 ${isFuture ? '予測人口' : '推計人口'}:</span><span class="font-bold text-slate-800">${formatPopulation(metrics.pop)}</span></div>
+                            <div class="flex justify-between"><span class="text-slate-600">💰 ${isFuture ? '予測経済規模' : '経済規模'}:</span><span class="font-bold text-slate-800">${formatGdp(metrics.gdp)}</span></div>
+                            <div class="flex justify-between pt-1 border-t border-slate-200"><span class="text-slate-500">主要勢力内シェア:</span><span class="font-bold text-blue-700">${share}%</span></div>
+                            ${compareHtml}
+                        </div>
+                    </div>
+                `);
+
+                circle.on('mouseover', function () {
+                    this.setStyle({ weight: 3, fillOpacity: 0.92 });
+                });
+                circle.on('mouseout', function () {
+                    this.setStyle({ weight: 2, fillOpacity: 0.78 });
+                });
+            });
+
+            // 地図左下の凡例＆TOP4ランキングを更新
+            if (legendEl && legendTitle && legendList) {
+                const suffix = isFuture ? `・${scenarioLabel}` : '';
+                legendTitle.innerHTML = currentMetricMode === 'pop'
+                    ? `👥 人口規模（${isFuture ? '予測' : '推計'}${suffix}）`
+                    : `💰 経済規模（${isFuture ? '予測' : '推計'}GDP${suffix}）`;
+                legendList.innerHTML = entries.slice(0, 4).map((e, idx) => {
+                    const def = COUNTRY_DEFS[e.code];
+                    const dotColor = getDisplayStyleInfo(e.code, currentYear).color;
+                    const txt = currentMetricMode === 'pop' ? formatPopulation(e.val) : formatGdp(e.val);
+                    return `
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="flex items-center gap-1.5 truncate">
+                                <span class="text-slate-400 font-semibold">${idx + 1}.</span>
+                                <span class="w-2.5 h-2.5 rounded-full flex-shrink-0 border border-white shadow-sm" style="background-color:${dotColor}"></span>
+                                <span class="font-medium text-slate-700 truncate">${def.name}</span>
+                            </span>
+                            <span class="text-[11px] font-semibold text-slate-800 whitespace-nowrap">${txt}</span>
+                        </div>
+                    `;
+                }).join('');
+                legendEl.classList.remove('hidden');
+            }
         }
 
         function drawCountry(countryCode, zoneIds, timelineData, currentYear) {
+            if (!map) return;
             layers[countryCode].forEach(layer => map.removeLayer(layer));
             layers[countryCode] = [];
-            
+
             const def = COUNTRY_DEFS[countryCode];
-            const color = def.color;
-            if (!zoneIds) return;
+            const styleInfo = getDisplayStyleInfo(countryCode, currentYear);
+            const color = styleInfo.color;
+            if (!zoneIds || zoneIds.length === 0) return;
 
             let popupTitle = def.name;
             let popupText = "";
             let eraName = "";
-            
-            // Get predefined data from TIMELINE
+
             if (timelineData.details && timelineData.details[countryCode]) {
                 const detail = timelineData.details[countryCode];
-                eraName = detail.name; 
+                eraName = detail.name;
                 popupText = detail.text;
             } else {
-                popupText = `${Math.abs(timelineData.year)}年頃の${def.name}の勢力圏です。`;
+                const yLabel = timelineData.year < 0 ? `紀元前${Math.abs(timelineData.year)}年` : `${timelineData.year}年`;
+                popupText = `${yLabel}頃の${def.name}の勢力圏です。`;
             }
 
-            // Japan specific logic for popup era name dynamic calculation
             if (countryCode === 'jp') {
                 const calculatedEra = getJapaneseEra(currentYear);
                 if (calculatedEra) {
-                    if (eraName && eraName !== calculatedEra) {
+                    if (eraName && !eraName.includes(calculatedEra)) {
                         eraName = `${eraName} (${calculatedEra})`;
                     } else if (!eraName) {
                         eraName = calculatedEra;
                     }
                 }
+            } else if (countryCode === 'us') {
+                const calculatedUsEra = getUsEra(currentYear);
+                if (calculatedUsEra) {
+                    if (eraName && !eraName.includes(calculatedUsEra)) {
+                        eraName = `${eraName} (${calculatedUsEra})`;
+                    } else if (!eraName) {
+                        eraName = calculatedUsEra;
+                    }
+                }
+            } else if (countryCode === 'tr') {
+                const calculatedTrEra = getTurkeyEra(currentYear);
+                if (calculatedTrEra) {
+                    if (eraName && !eraName.includes(calculatedTrEra)) {
+                        eraName = `${eraName} (${calculatedTrEra})`;
+                    } else if (!eraName) {
+                        eraName = calculatedTrEra;
+                    }
+                }
+            } else if (countryCode === 'ic') {
+                const calculatedAndesEra = getAndesEra(currentYear);
+                if (calculatedAndesEra) {
+                    if (eraName && !eraName.includes(calculatedAndesEra)) {
+                        eraName = `${eraName} (${calculatedAndesEra})`;
+                    } else if (!eraName) {
+                        eraName = calculatedAndesEra;
+                    }
+                }
+            } else if (countryCode === 'mx') {
+                const calculatedMayaEra = getMayaMexicoEra(currentYear);
+                if (calculatedMayaEra) {
+                    if (eraName && !eraName.includes(calculatedMayaEra)) {
+                        eraName = `${eraName} (${calculatedMayaEra})`;
+                    } else if (!eraName) {
+                        eraName = calculatedMayaEra;
+                    }
+                }
+            } else if (countryCode === 'eg') {
+                const calculatedEgEra = getEgyptEra(currentYear);
+                if (calculatedEgEra) {
+                    if (eraName && !eraName.includes(calculatedEgEra)) {
+                        eraName = `${eraName} (${calculatedEgEra})`;
+                    } else if (!eraName) {
+                        eraName = calculatedEgEra;
+                    }
+                }
+            } else if (countryCode === 'af') {
+                const calculatedAfEra = getAfricaEra(currentYear);
+                if (calculatedAfEra) {
+                    if (eraName && !eraName.includes(calculatedAfEra)) {
+                        eraName = `${eraName} (${calculatedAfEra})`;
+                    } else if (!eraName) {
+                        eraName = calculatedAfEra;
+                    }
+                }
+            } else if (countryCode === 'pt') {
+                const calculatedPtEra = getPortugalEra(currentYear);
+                if (calculatedPtEra) {
+                    if (eraName && !eraName.includes(calculatedPtEra)) {
+                        eraName = `${eraName} (${calculatedPtEra})`;
+                    } else if (!eraName) {
+                        eraName = calculatedPtEra;
+                    }
+                }
+            }
+
+            const baseStyle = {
+                color: color,
+                fillColor: color,
+                fillOpacity: currentMetricMode === 'none' ? 0.42 : 0.25,
+                weight: 1.2,
+                lineJoin: 'round',
+                lineCap: 'round'
+            };
+
+            const isFuture = currentYear > 2026;
+            const scenarioLabel = currentScenario === 'medium' ? '中位推計' : '悲観推計';
+            const metrics = getMetricForCountry(timelineData.year, countryCode, currentYear, currentScenario);
+            let metricHtml = '';
+            if (metrics) {
+                let otherHtml = '';
+                if (isFuture) {
+                    const otherScenario = currentScenario === 'medium' ? 'pessimistic' : 'medium';
+                    const otherLabel = otherScenario === 'medium' ? '中位' : '悲観';
+                    const otherMetrics = getMetricForCountry(timelineData.year, countryCode, currentYear, otherScenario);
+                    if (otherMetrics) {
+                        otherHtml = `<div class="text-[11px] text-slate-500 pt-1">参考(${otherLabel}): 人口 ${formatPopulation(otherMetrics.pop)} / GDP ${formatGdp(otherMetrics.gdp)}</div>`;
+                    }
+                }
+                metricHtml = `
+                    <div class="mt-2 pt-2 border-t border-slate-200 text-xs space-y-0.5 text-slate-700">
+                        ${isFuture ? `<div class="text-[11px] font-bold ${currentScenario === 'medium' ? 'text-emerald-700' : 'text-red-600'}">${currentYear}年 予測（${scenarioLabel}）</div>` : ''}
+                        <div>👥 ${isFuture ? '予測人口' : '推計人口'}: <span class="font-semibold">${formatPopulation(metrics.pop)}</span></div>
+                        <div>💰 ${isFuture ? '予測経済規模' : '経済規模'}: <span class="font-semibold">${formatGdp(metrics.gdp)}</span></div>
+                        ${otherHtml}
+                    </div>
+                `;
             }
 
             zoneIds.forEach(zoneId => {
-                const coords = ZONES[zoneId];
-                if (coords) {
-                    const polygon = L.polygon(coords, {
-                        color: color,
-                        fillColor: color,
-                        fillOpacity: 0.4,
-                        weight: 1,
-                        dashArray: null
-                    }).addTo(map);
-                    
-                    const regionName = ZONE_NAMES[zoneId] || "詳細な地域名不明";
-                    
-                    const popupContent = `
-                        <div class="p-3 bg-white">
-                            <h3 class="font-bold text-lg text-slate-800 border-b pb-1 mb-2" style="border-color:${color}">
-                                ${popupTitle}
-                                ${eraName ? `<span class="block text-sm font-normal text-gray-600">時代: ${eraName}</span>` : ''}
-                            </h3>
-                            <p class="text-sm text-gray-600 font-bold mb-1">${timelineData.era}</p>
-                            <p class="text-sm text-gray-700 leading-relaxed">${popupText}</p>
-                            <p class="text-xs text-slate-500 mt-2 border-t pt-1">地域: ${regionName}</p>
-                        </div>
-                    `;
-                    
-                    polygon.bindPopup(popupContent);
-                    layers[countryCode].push(polygon);
+                const regionName = ZONE_NAMES[zoneId] || "詳細な地域名不明";
+                const categoryBadgeHtml = styleInfo.badgeLabel
+                    ? `<div class="mt-1"><span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full text-white" style="background-color:${color}">${styleInfo.badgeTitle}: ${styleInfo.badgeLabel}</span></div>`
+                    : '';
+                const popupContent = `
+                    <div class="p-3 bg-white">
+                        <h3 class="font-bold text-lg text-slate-800 border-b pb-1 mb-2" style="border-color:${color}">
+                            ${popupTitle}
+                            ${eraName ? `<span class="block text-sm font-normal text-gray-600">時代: ${eraName}</span>` : ''}
+                            ${categoryBadgeHtml}
+                        </h3>
+                        <p class="text-sm text-gray-600 font-bold mb-1">${timelineData.era}</p>
+                        <p class="text-sm text-gray-700 leading-relaxed">${popupText}</p>
+                        ${metricHtml}
+                        <p class="text-xs text-slate-500 mt-2 border-t pt-1">地域: ${regionName}</p>
+                    </div>
+                `;
+
+                const geoJson = getGeoJSONForZone(zoneId);
+                let layer = null;
+
+                if (geoJson) {
+                    layer = L.geoJSON(geoJson, { style: () => baseStyle }).addTo(map);
+                } else if (ZONES[zoneId]) {
+                    if (!smoothZoneCache[zoneId]) {
+                        smoothZoneCache[zoneId] = smoothPolygonCoords(ZONES[zoneId], 2);
+                    }
+                    layer = L.polygon(smoothZoneCache[zoneId], baseStyle).addTo(map);
+                }
+
+                if (layer) {
+                    layer.bindPopup(popupContent);
+                    layer.on('mouseover', function () {
+                        this.setStyle({ fillOpacity: 0.65, weight: 2 });
+                    });
+                    layer.on('mouseout', function () {
+                        this.setStyle(baseStyle);
+                    });
+                    layers[countryCode].push(layer);
                 }
             });
         }
 
         function updateVisualization(sliderVal) {
+            if (!map) return;
             const currentYear = sliderToYear(sliderVal);
             const data = getDataForYear(currentYear);
-            
+            const isFuture = currentYear > 2026;
+
             const yearText = currentYear < 0 ? `紀元前 ${Math.abs(currentYear)}年` : `${currentYear}年`;
             document.getElementById('currentYearDisplay').innerText = yearText;
-            document.getElementById('eraNameDisplay').innerText = data.era.split(':')[1] || data.era; // Simplify
+            document.getElementById('eraNameDisplay').innerText = data.era.split(':')[1] || data.era;
             document.getElementById('descriptionText').innerText = data.desc;
 
-            // JP Era
             const jpEra = getJapaneseEra(currentYear);
             document.getElementById('jpEraDisplay').innerText = jpEra ? `(${jpEra})` : '';
 
-            // Update Era List
+            // 2027年以降は将来推計バッジを表示（中位 / 悲観）
+            const forecastBadge = document.getElementById('forecastBadge');
+            if (forecastBadge) {
+                if (isFuture) {
+                    const isMed = currentScenario === 'medium';
+                    forecastBadge.innerText = isMed ? '将来予測：中位推計（国境は2026年固定）' : '将来予測：悲観推計（国境は2026年固定）';
+                    forecastBadge.className = `text-xs font-bold px-2.5 py-0.5 rounded-full ${isMed ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-red-100 text-red-800 border border-red-300'}`;
+                } else {
+                    forecastBadge.className = 'hidden';
+                }
+            }
+
+            // 備考欄の時代名一覧を更新
             const eraListEl = document.getElementById('eraList');
-            eraListEl.innerHTML = ''; 
+            eraListEl.innerHTML = '';
 
             if (data.details) {
                 Object.keys(COUNTRY_DEFS).forEach(code => {
-                     if (data.details[code]) {
-                         const detail = data.details[code];
-                         const def = COUNTRY_DEFS[code];
-                         
-                         const item = document.createElement('div');
-                         item.className = 'flex items-center space-x-2 text-xs md:text-sm bg-gray-50 p-2 rounded border border-gray-100 shadow-sm';
-                         item.innerHTML = `
-                            <div class="w-3 h-3 rounded-full flex-shrink-0" style="background-color:${def.color}"></div>
+                    if (data.details[code]) {
+                        const detail = data.details[code];
+                        const def = COUNTRY_DEFS[code];
+                        const dotColor = getDisplayStyleInfo(code, currentYear).color;
+
+                        const item = document.createElement('div');
+                        item.className = 'flex items-center space-x-2 text-xs md:text-sm bg-gray-50 p-2 rounded border border-gray-100 shadow-sm';
+                        item.innerHTML = `
+                            <div class="w-3 h-3 rounded-full flex-shrink-0" style="background-color:${dotColor}"></div>
                             <div class="flex flex-col overflow-hidden">
                                 <span class="font-bold text-gray-700 truncate">${def.name}</span>
                                 <span class="text-gray-600 text-xs truncate" title="${detail.name}">${detail.name}</span>
                             </div>
-                         `;
-                         eraListEl.appendChild(item);
-                     }
+                        `;
+                        eraListEl.appendChild(item);
+                    }
                 });
             }
 
-            // Draw all countries with currentYear for dynamic era calculation
-            Object.keys(COUNTRY_DEFS).forEach(code => {
-                drawCountry(code, data[code], data, currentYear);
-            });
+            updateMapLegend(data, currentYear);
+
+            // 領土ポリゴンは「時代区分・色分けモード・規模モード・国境データ・将来シナリオ」が変わった時のみ再描画して動作を軽量化
+            const hasRealBorders = Boolean(countryFeaturesById);
+            const eraKey = `${data.year}|${currentColorMode}|${currentMetricMode}|${hasRealBorders}|${isFuture ? currentScenario : 'hist'}|${getJapaneseEra(currentYear)}`;
+            if (eraKey !== lastPolygonRenderKey) {
+                lastPolygonRenderKey = eraKey;
+                Object.keys(COUNTRY_DEFS).forEach(code => {
+                    drawCountry(code, data[code], data, currentYear);
+                });
+            }
+
+            drawMetricBubbles(data, currentYear);
         }
 
         // Controls
@@ -747,37 +2642,55 @@
         const loopModeSelect = document.getElementById('loopModeSelect');
 
         slider.addEventListener('input', (e) => {
-            updateVisualization(parseFloat(e.target.value));
-            if(isPlaying) stopAnimation();
+            const val = parseFloat(e.target.value);
+            if (isPlaying) stopAnimation();
+            if (pendingSliderRaf) cancelAnimationFrame(pendingSliderRaf);
+            pendingSliderRaf = requestAnimationFrame(() => {
+                updateVisualization(val);
+                pendingSliderRaf = null;
+            });
         });
 
         function startAnimation() {
             isPlaying = true;
             playIcon.innerText = "⏸ 停止";
-            
-            let currentVal = parseFloat(slider.value);
-            const maxVal = parseFloat(slider.max);
-            const step = 0.3; 
 
+            let currentVal = parseFloat(slider.value);
+            const minVal = parseFloat(slider.min);
+            const maxVal = parseFloat(slider.max);
+            const step = 0.3;
+
+            // 最後まで達している状態で再生を押した場合は先頭から開始
+            if (currentVal >= maxVal) {
+                currentVal = minVal;
+                slider.value = currentVal;
+                updateVisualization(currentVal);
+            }
+
+            clearInterval(animationInterval);
             animationInterval = setInterval(() => {
                 currentVal += step;
                 if (currentVal > maxVal) {
                     if (loopModeSelect.value === 'loop') {
-                        currentVal = parseFloat(slider.min);
+                        currentVal = minVal;
                     } else {
                         currentVal = maxVal;
+                        slider.value = currentVal;
+                        updateVisualization(currentVal);
                         stopAnimation();
+                        return;
                     }
                 }
                 slider.value = currentVal;
                 updateVisualization(currentVal);
-            }, parseInt(speedSelect.value));
+            }, parseInt(speedSelect.value, 10));
         }
 
         function stopAnimation() {
             isPlaying = false;
             playIcon.innerText = "▶ 再生";
             clearInterval(animationInterval);
+            animationInterval = null;
         }
 
         playPauseBtn.addEventListener('click', () => {
@@ -788,14 +2701,85 @@
             }
         });
 
+        // 再生中に速度を変更した場合は即座に反映
+        speedSelect.addEventListener('change', () => {
+            if (isPlaying) {
+                startAnimation();
+            }
+        });
+
+        // 規模表示モード切替イベント（領土のみ / 人口規模 / 経済規模）
+        document.querySelectorAll('.metric-mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentMetricMode = btn.dataset.metric;
+                document.querySelectorAll('.metric-mode-btn').forEach(b => {
+                    if (b === btn) {
+                        b.classList.add('metric-btn-active');
+                        b.classList.remove('text-gray-700', 'hover:bg-slate-100');
+                    } else {
+                        b.classList.remove('metric-btn-active');
+                        b.classList.add('text-gray-700', 'hover:bg-slate-100');
+                    }
+                });
+                updateVisualization(parseFloat(slider.value));
+            });
+        });
+
+        // 将来推計シナリオ切替イベント（中位推計 / 悲観推計）
+        document.querySelectorAll('.scenario-mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentScenario = btn.dataset.scenario;
+                document.querySelectorAll('.scenario-mode-btn').forEach(b => {
+                    b.classList.remove('scenario-btn-active-med', 'scenario-btn-active-pess', 'text-gray-700', 'hover:bg-slate-100');
+                    if (b === btn) {
+                        b.classList.add(currentScenario === 'medium' ? 'scenario-btn-active-med' : 'scenario-btn-active-pess');
+                    } else {
+                        b.classList.add('text-gray-700', 'hover:bg-slate-100');
+                    }
+                });
+                updateVisualization(parseFloat(slider.value));
+            });
+        });
+
+        // 色分けモード切替イベント（国別 / 同盟・同志国 / 民主・専制）
+        document.querySelectorAll('.color-mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentColorMode = btn.dataset.colormode;
+                document.querySelectorAll('.color-mode-btn').forEach(b => {
+                    if (b === btn) {
+                        b.classList.add('color-btn-active');
+                        b.classList.remove('text-gray-700', 'hover:bg-slate-100');
+                    } else {
+                        b.classList.remove('color-btn-active');
+                        b.classList.add('text-gray-700', 'hover:bg-slate-100');
+                    }
+                });
+                updateVisualization(parseFloat(slider.value));
+            });
+        });
+
+        // 各国詳細（時代一覧）の折りたたみトグル
+        const toggleEraListBtn = document.getElementById('toggleEraListBtn');
+        const eraListContainer = document.getElementById('eraList');
+        if (toggleEraListBtn && eraListContainer) {
+            toggleEraListBtn.addEventListener('click', () => {
+                const isHidden = eraListContainer.classList.toggle('hidden');
+                toggleEraListBtn.innerText = isHidden ? '各国詳細 ▾' : '閉じる ▴';
+            });
+        }
+
+        // Help Modal
         const helpBtn = document.getElementById('helpBtn');
         const helpModal = document.getElementById('helpModal');
         const closeHelpBtn = document.getElementById('closeHelpBtn');
         helpBtn.addEventListener('click', () => helpModal.classList.remove('hidden'));
         closeHelpBtn.addEventListener('click', () => helpModal.classList.add('hidden'));
 
-        window.onload = initMap;
-
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initMap);
+        } else {
+            initMap();
+        }
     </script>
 </body>
 </html>
