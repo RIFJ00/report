@@ -28,19 +28,26 @@ const $=id=>document.getElementById(id);
 const validId=id=>typeof id==='string'&&/^[a-z0-9-]{1,80}$/.test(id);
 let all=[],selected='',requestNo=0;
 
-// Use original creation timestamps only; updating an article must not change its position.
-function creationTime(item){
- const value=item?.created_at;
+// Prefer the editor's publication date. Otherwise use the last update date in Japan.
+function timestamp(value){
  if(typeof value!=='string'||!value.trim())return null;
  const ms=Date.parse(value);
  return Number.isFinite(ms)?ms:null;
 }
-function creationDate(item){
- const ms=creationTime(item);
+function publicationDate(item){
+ const value=typeof item?.published==='string'?item.published.trim():'';
+ if(/^\d{4}-\d{2}-\d{2}$/.test(value)){
+  const ms=timestamp(value+'T00:00:00Z');
+  if(ms!==null&&new Date(ms).toISOString().slice(0,10)===value)return value.replace(/-/g,'/');
+ }
+ const ms=timestamp(item?.updated_at)??timestamp(item?.created_at);
  return ms===null?'':new Date(ms).toLocaleDateString('ja-JP',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Tokyo'});
 }
-function newestCreatedFirst(a,b){
- const ta=creationTime(a),tb=creationTime(b);
+function newestPublishedFirst(a,b){
+ const da=publicationDate(a),db=publicationDate(b);
+ if(da!==db)return da<db?1:-1;
+ // Keep same-day articles in original creation order (newest first).
+ const ta=timestamp(a?.created_at),tb=timestamp(b?.created_at);
  if(ta===tb)return 0;
  if(ta===null)return 1;
  if(tb===null)return -1;
@@ -67,7 +74,7 @@ if(standaloneId){
  return;
 }
 
-async function load(path){const r=await fetch(API+path,{credentials:'omit'});const x=await r.json();if(!r.ok)throw Error(x.error||'取得に失敗しました');return x}
+async function load(path){const r=await fetch(API+path,{credentials:'omit',cache:'no-store'});const x=await r.json();if(!r.ok)throw Error(x.error||'取得に失敗しました');return x}
 /* srcdoc inherits the viewer's base URL, so href="#section" can recursively load
    this viewer inside the iframe. Intercept internal anchors within the article. */
 function articleSrcdoc(html){
@@ -88,7 +95,7 @@ async function select(id,changeHistory=true){
  $('empty').hidden=false;message($('empty'),'記事を読み込んでいます…');
  try{
   const data=await load('/page/'+encodeURIComponent(id));if(seq!==requestNo)return;
-  $('detailTitle').textContent=data.item?.title||'政策ビジュアル解説';$('detailMeta').textContent=creationDate(data.item)||creationDate(all.find(item=>item.id===id));
+  $('detailTitle').textContent=data.item?.title||'政策ビジュアル解説';$('detailMeta').textContent=publicationDate({...all.find(item=>item.id===id),...data.item});
   $('detailLink').href='?standalone='+encodeURIComponent(id);$('detailLink').hidden=false;
   document.title=$('detailTitle').textContent+' | 政策ビジュアル解説';
   $('empty').hidden=true;$('frame').hidden=false;$('frame').srcdoc=articleSrcdoc(data.html||'');
@@ -101,7 +108,7 @@ function draw(){
   if(q&&!((item.title||'')+' '+(item.summary||'')).toLowerCase().includes(q))continue;n++;
   const btn=document.createElement('button');btn.type='button';btn.className='item'+(item.id===selected?' active':'');btn.setAttribute('aria-current',item.id===selected?'true':'false');
   const title=document.createElement('span');title.className='item-title';title.textContent=item.title||'無題';
-  const date=document.createElement('span');date.className='muted';date.textContent=creationDate(item);
+  const date=document.createElement('span');date.className='muted';date.textContent=publicationDate(item);
   btn.append(title,date);btn.addEventListener('click',()=>select(item.id));list.append(btn);
  }
  if(!n)message(list,q?'該当する記事はありません。':'登録された記事はありません。');
@@ -109,7 +116,7 @@ function draw(){
 $('search').addEventListener('input',draw);
 window.addEventListener('popstate',()=>{const id=new URLSearchParams(location.search).get('id');if(validId(id))select(id,false)});
 load('/list').then(data=>{
- all=Array.isArray(data.items)?data.items.slice().sort(newestCreatedFirst):[];draw();
+ all=Array.isArray(data.items)?data.items.slice().sort(newestPublishedFirst):[];draw();
  const initial=new URLSearchParams(location.search).get('id');
  if(validId(initial))select(initial,false);else if(all.length&&validId(all[0].id))select(all[0].id,false);
 }).catch(e=>message($('items'),'一覧を取得できません: '+(e.message||String(e)),true));
