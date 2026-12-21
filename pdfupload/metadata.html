@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>PDF資料名の取得</title></head>
+<body><p id="status" role="status">ファイル名を取得しています…</p>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import {initializeAuth,inMemoryPersistence,signInAnonymously} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import {getFirestore,doc,getDoc} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+// Same publicly served client configuration and metadata collections as the existing PDF viewer.
+const config = {
+      apiKey: "AIzaSyCU6YBFAcSUbrCi1-bCKbs1U0BCW5QFF04",
+      authDomain: "import-b6097.firebaseapp.com",
+      projectId: "import-b6097",
+      storageBucket: "import-b6097.firebasestorage.app",
+      messagingSenderId: "462510788117",
+      appId: "1:462510788117:web:44ff1fd1af583f67bc081c",
+      measurementId: "G-Z5ZNMKGTTK"
+    };
+const app=initializeApp(config),auth=initializeAuth(app,{persistence:inMemoryPersistence}),db=getFirestore(app);
+const origins=new Set(["https://html-viewer-703b6.web.app","https://html-viewer-703b6.firebaseapp.com"]);
+const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+let authPromise;
+const status=document.getElementById("status");
+async function readFilename(id){
+ if(typeof id!=="string"||!idPattern.test(id))throw Error("PDFのIDが不正です");
+ if(!auth.currentUser){
+  if(!authPromise)authPromise=signInAnonymously(auth).catch(e=>{authPromise=null;throw e});
+  await authPromise;
+ }
+ let snapshot=await getDoc(doc(db,"artifacts",config.appId,"public","data","pdf_metadata",id));
+ if(!snapshot.exists())snapshot=await getDoc(doc(db,"artifacts",config.appId,"public","data","pdf_storage",id));
+ if(!snapshot.exists())throw Error("PDFが見つかりません");
+ const filename=snapshot.data().filename;
+ if(typeof filename!=="string"||!filename.trim())throw Error("ファイル名が登録されていません");
+ return filename.trim().normalize("NFC");
+}
+window.addEventListener("message",async event=>{
+ if(window.parent===window||event.source!==window.parent||!origins.has(event.origin))return;
+ const data=event.data;
+ if(!data||data.type!=="rifj-pdf-title-request"||typeof data.requestId!=="string"||data.requestId.length>80||typeof data.id!=="string"||!idPattern.test(data.id))return;
+ const reply={type:"rifj-pdf-title-response",id:data.id,requestId:data.requestId};
+ try{reply.filename=await readFilename(data.id);}
+ catch(err){reply.error="ファイル名を取得できませんでした";console.warn("PDF metadata lookup failed",err.code||err.message);}
+ event.source.postMessage(reply,event.origin);
+});
+// Standalone diagnostic uses only the filename, which the ordinary share page already displays.
+if(window.parent===window){
+ const id=new URLSearchParams(location.search).get("id");
+ if(id){readFilename(id).then(name=>status.textContent=name).catch(()=>status.textContent="ファイル名を取得できませんでした。");}
+ else status.textContent="PDF共有URLのファイル名取得用ページ";
+}
+</script></body></html>
