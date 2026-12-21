@@ -11,15 +11,15 @@
 .item{display:block;width:100%;text-align:left;padding:15px 18px;background:#fff;border:0;border-bottom:1px solid #e4ebf0;cursor:pointer;color:#19324b;font:inherit}.item:hover,.item:focus-visible{background:#edf5fa;outline-offset:-2px}.item.active{background:#e4f1fa;border-left:4px solid #2478b8;padding-left:14px}
 .item-title{display:block;font-size:15px;font-weight:700;line-height:1.5}.muted{display:block;font-size:12px;color:#5a7182;margin-top:5px}.item-summary{display:block;font-size:12px;color:#667888;line-height:1.5;margin-top:7px}
 .detail{min-width:0;display:flex;flex-direction:column;min-height:0}.detail-head{background:#fff;padding:13px 20px;border-bottom:1px solid #dce6ed;display:flex;align-items:center;gap:10px;justify-content:space-between}
-.detail h2{font-size:17px;line-height:1.5;margin:0}.detail-meta{font-size:12px;color:#637483;margin:4px 0 0}.detail-link{white-space:nowrap;color:#1766a2;font-size:13px}
+.detail h2{font-size:17px;line-height:1.5;margin:0}.detail-meta{font-size:12px;color:#637483;margin:4px 0 0}.detail-link{white-space:nowrap;color:#1766a2;font-size:13px}.detail-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}.related-link{display:inline-block;background:#e4f1fa;padding:8px 12px;border-radius:6px;text-decoration:none;font-weight:600}
 .frame{display:block;width:100%;height:100%;flex:1;border:0;background:#fff;min-height:0}.empty{padding:22px;line-height:1.8;color:#536c7e}.error{color:#a1272b}
 .mobile-select{display:none}
-@media(max-width:750px){header{padding:12px 16px}.layout{display:flex;flex-direction:column;height:auto;min-height:0}.sidebar{border-right:0;border-bottom:1px solid #dce6ed}.sidebar-top{padding:12px 16px}.sidebar h2{font-size:15px}.items{max-height:220px;overflow:auto}.item{padding:11px 16px}.item.active{padding-left:12px}.item-summary{display:none}.detail-head{padding:12px 15px}.detail{min-height:75vh}.frame{height:75vh;min-height:570px;flex:auto}.detail-link{font-size:12px}}
+@media(max-width:750px){header{padding:12px 16px}.layout{display:flex;flex-direction:column;height:auto;min-height:0}.sidebar{border-right:0;border-bottom:1px solid #dce6ed}.sidebar-top{padding:12px 16px}.sidebar h2{font-size:15px}.items{max-height:220px;overflow:auto}.item{padding:11px 16px}.item.active{padding-left:12px}.item-summary{display:none}.detail-head{padding:12px 15px;flex-wrap:wrap}.detail{min-height:75vh}.frame{height:75vh;min-height:570px;flex:auto}.detail-link{font-size:12px}}
 </style></head><body>
 <header><p>一般社団法人日本みらい研｜政策リサーチ</p><h1>政策ビジュアル解説</h1><p>左の一覧からデータを選択すると、右側に本文を表示します。</p></header>
 <main class="layout">
 <aside class="sidebar" aria-label="登録データ一覧"><div class="sidebar-top"><h2>登録データ一覧</h2><input class="search" id="search" type="search" placeholder="タイトル・概要を検索" aria-label="解説記事を検索"></div><nav id="items" class="items" aria-label="記事を選択"><div class="empty">読み込み中…</div></nav></aside>
-<section class="detail" aria-label="選択した記事"><div class="detail-head"><div><h2 id="detailTitle">記事を選択してください</h2><p class="detail-meta" id="detailMeta"></p></div><a id="detailLink" class="detail-link" hidden href="#" target="_blank" rel="noopener noreferrer">この記事を別ウィンドウで開く</a></div><div id="empty" class="empty">左の一覧から解説記事を選択してください。</div><iframe id="frame" class="frame" hidden sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="政策ビジュアル解説本文"></iframe></section>
+<section class="detail" aria-label="選択した記事"><div class="detail-head"><div><h2 id="detailTitle">記事を選択してください</h2><p class="detail-meta" id="detailMeta"></p></div><div class="detail-actions"><a id="relatedLink" class="detail-link related-link" hidden target="_blank" rel="noopener noreferrer">関連リンクを開く</a><a id="detailLink" class="detail-link" hidden href="#" target="_blank" rel="noopener noreferrer">この記事を別ウィンドウで開く</a></div></div><div id="empty" class="empty">左の一覧から解説記事を選択してください。</div><iframe id="frame" class="frame" hidden sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="政策ビジュアル解説本文"></iframe></section>
 </main>
 <script>
 (()=>{'use strict';
@@ -85,18 +85,28 @@ function articleSrcdoc(html){
 }
 
 function message(el,text,fail=false){el.replaceChildren();const div=document.createElement('div');div.className='empty'+(fail?' error':'');div.textContent=text;el.append(div)}
+function safeRelatedUrl(value){
+ if(typeof value!=='string'||!value.trim())return '';
+ try{
+  const url=new URL(value);
+  if(!['http:','https:'].includes(url.protocol)||!url.hostname||url.username||url.password)return '';
+  return url.href;
+ }catch(_){return ''}
+}
 function updateUrl(id){const u=new URL(location.href);if(id)u.searchParams.set('id',id);else u.searchParams.delete('id');history.pushState({id},'',u)}
 async function select(id,changeHistory=true){
  if(!validId(id))return;
  selected=id;if(changeHistory)updateUrl(id);draw();
  const seq=++requestNo;
  $('detailTitle').textContent='読み込み中…';$('detailMeta').textContent='';
- $('detailLink').hidden=true;$('frame').hidden=true;$('frame').removeAttribute('srcdoc');
+ $('detailLink').hidden=true;$('relatedLink').hidden=true;$('relatedLink').removeAttribute('href');$('frame').hidden=true;$('frame').removeAttribute('srcdoc');
  $('empty').hidden=false;message($('empty'),'記事を読み込んでいます…');
  try{
   const data=await load('/page/'+encodeURIComponent(id));if(seq!==requestNo)return;
   $('detailTitle').textContent=data.item?.title||'政策ビジュアル解説';$('detailMeta').textContent=publicationDate({...all.find(item=>item.id===id),...data.item});
   $('detailLink').href='?standalone='+encodeURIComponent(id);$('detailLink').hidden=false;
+  const related=safeRelatedUrl(data.item?.related_url??all.find(item=>item.id===id)?.related_url);
+  if(related){$('relatedLink').href=related;$('relatedLink').hidden=false;}
   document.title=$('detailTitle').textContent+' | 政策ビジュアル解説';
   $('empty').hidden=true;$('frame').hidden=false;$('frame').srcdoc=articleSrcdoc(data.html||'');
  }catch(e){if(seq!==requestNo)return;$('detailTitle').textContent='記事を表示できません';message($('empty'),e.message||String(e),true)}
