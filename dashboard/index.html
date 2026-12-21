@@ -108,7 +108,7 @@
         </div>
 
         <!-- グリッドレイアウト -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-6">
             <!-- 本日のポイント -->
             <div class="hover-card bg-gradient-to-tr from-green-50 to-green-100 p-8 rounded-2xl shadow-lg flex flex-col items-center border border-green-200">
                 <div class="mb-6 text-5xl">
@@ -140,6 +140,26 @@
                     開発者のコラム
                 </button>
                 <p id="blog-status" class="text-xs text-red-800 font-medium status-loading">読込中...</p>
+            </div>
+
+            <div class="hover-card bg-gradient-to-tr from-cyan-50 to-cyan-100 p-8 rounded-2xl shadow-lg flex flex-col items-center border border-cyan-200">
+                <div class="mb-6 text-5xl">
+                    🌐
+                </div>
+                <button onclick="window.open('https://report.rifj.jp/interactive/', '_blank', 'noopener')" class="w-full bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-4 px-2 rounded-full shadow-md transition-colors mb-4 focus:outline-none focus:ring-4 focus:ring-cyan-300">
+                    HTMLレポート
+                </button>
+                <p id="html-status" class="text-xs text-cyan-800 font-medium status-loading">読込中...</p>
+            </div>
+
+            <div class="hover-card bg-gradient-to-tr from-orange-50 to-orange-100 p-8 rounded-2xl shadow-lg flex flex-col items-center border border-orange-200">
+                <div class="mb-6 text-5xl">
+                    📚
+                </div>
+                <button onclick="window.open('https://report.rifj.jp/pdf-viewer/', '_blank', 'noopener')" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold py-4 px-2 rounded-full shadow-md transition-colors mb-4 focus:outline-none focus:ring-4 focus:ring-orange-300">
+                    コミック解説
+                </button>
+                <p id="comic-status" class="text-xs text-orange-800 font-medium status-loading">読込中...</p>
             </div>
 
             <!-- 国会質問主意書 -->
@@ -280,6 +300,14 @@
                             <div class="flex flex-col p-4 border border-gray-100 rounded-xl hover:bg-gray-50 transition-colors">
                                 <span class="font-bold text-red-700 text-sm mb-1">開発者のコラム</span>
                                 <p class="text-[10px] text-gray-600 leading-relaxed">政治動向や政策に関する深掘りなど、開発者の日々の分析・雑記をご覧いただけます（パスワード自動送信）。</p>
+                            </div>
+                            <div class="flex flex-col p-4 border border-gray-100 rounded-xl hover:bg-gray-50 transition-colors">
+                                <span class="font-bold text-cyan-700 text-sm mb-1">HTMLレポート</span>
+                                <p class="text-[10px] text-gray-600 leading-relaxed">インタラクティブに閲覧できる最新のHTMLレポートを公開しています。最新登録・更新日時を反映します。</p>
+                            </div>
+                            <div class="flex flex-col p-4 border border-gray-100 rounded-xl hover:bg-gray-50 transition-colors">
+                                <span class="font-bold text-orange-700 text-sm mb-1">コミック解説</span>
+                                <p class="text-[10px] text-gray-600 leading-relaxed">政策や動向をわかりやすくまとめたコミック解説（PDFビューア）をご覧いただけます。最新登録・更新日時を反映します。</p>
                             </div>
                             <div class="flex flex-col p-4 border border-gray-100 rounded-xl hover:bg-gray-50 transition-colors">
                                 <span class="font-bold text-amber-700 text-sm mb-1">国会質問主意書</span>
@@ -468,6 +496,8 @@
 
         function initAllSnapshots() {
             initBlog();
+            initLatestUpdateByApi('html-status', 'https://html-viewer-703b6.web.app/api/latest-interactive-update', 'HTMLレポート', '登録データなし');
+            initLatestUpdateByApi('comic-status', 'https://html-viewer-703b6.web.app/api/latest-comic-update', 'コミック解説', '登録データなし');
             initDiet();
             initPoll();
             initXPost();
@@ -502,6 +532,8 @@
                 else if (elementId === 'point-status') el.className = "text-xs text-green-800 font-medium opacity-75";
                 else if (elementId === 'policy-status') el.className = "text-xs text-purple-800 font-medium opacity-75";
                 else if (elementId === 'blog-status') el.className = "text-xs text-red-800 font-medium opacity-75";
+                else if (elementId === 'html-status') el.className = "text-xs text-cyan-800 font-medium opacity-75";
+                else if (elementId === 'comic-status') el.className = "text-xs text-orange-800 font-medium opacity-75";
                 else if (elementId === 'diet-status') el.className = "text-xs text-amber-800 font-medium opacity-75";
                 else if (elementId === 'video-status') el.className = "text-xs text-rose-800 font-medium opacity-75";
                 else el.className = "text-xs font-medium opacity-75";
@@ -562,6 +594,62 @@
             refresh();
             setInterval(refresh, 10 * 60 * 1000);
         };
+
+        async function fetchViewerLastUpdated(apiUrl, listUrl) {
+            try {
+                const response = await fetch(apiUrl, { method: 'GET', mode: 'cors', cache: 'no-store' });
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                const result = await response.json();
+                if (!Object.prototype.hasOwnProperty.call(result, 'lastUpdated')) throw new Error('更新APIの形式が不正');
+                return result.lastUpdated;
+            } catch (error) {
+                // Compatibility during API roll-out; existing list endpoints are public metadata only.
+                const response = await fetch(listUrl, { method: 'GET', mode: 'cors', cache: 'no-store' });
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                const result = await response.json();
+                if (!Array.isArray(result.items)) throw new Error('一覧の形式が不正');
+                const times = result.items.flatMap(item => {
+                    const value = item?.updated_at || item?.created_at;
+                    const time = typeof value === 'string' ? Date.parse(value) : NaN;
+                    return Number.isFinite(time) ? [time] : [];
+                });
+                return times.length ? new Date(Math.max(...times)).toISOString() : null;
+            }
+        }
+
+        function initLatestUpdateByApi(elementId, apiUrl, label, emptyMessage) {
+            const status = document.getElementById(elementId);
+            if (!status) return;
+            const listUrl = elementId === 'html-status'
+                ? 'https://html-viewer-703b6.web.app/api/interactive/list'
+                : 'https://html-viewer-703b6.web.app/api/pdf-library/list';
+            let refreshing = false;
+            const refresh = async () => {
+                if (refreshing) return;
+                refreshing = true;
+                try {
+                    const lastUpdated = await fetchViewerLastUpdated(apiUrl, listUrl);
+                    if (!lastUpdated) {
+                        status.textContent = `最終更新：${emptyMessage}`;
+                        status.classList.remove('status-loading');
+                        status.dataset.loaded = 'true';
+                        return;
+                    }
+                    const date = new Date(lastUpdated);
+                    if (Number.isNaN(date.getTime())) throw new Error('更新日時の形式が不正');
+                    updateStatusDisplay(elementId, date);
+                } catch (error) {
+                    console.warn(`${label}更新日時の取得エラー:`, error);
+                    status.textContent = '最終更新：取得できません';
+                    status.classList.remove('status-loading');
+                } finally {
+                    refreshing = false;
+                }
+            };
+            refresh();
+            setInterval(refresh, 10 * 60 * 1000);
+            window.addEventListener('focus', refresh);
+        }
 
         const initDiet = async () => {
             await safeAuth(appDiet);
