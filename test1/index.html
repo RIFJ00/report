@@ -279,11 +279,11 @@
                             </div>
                             <div class="flex flex-col p-4 border border-gray-100 rounded-xl hover:bg-gray-50 transition-colors">
                                 <span class="font-bold text-cyan-700 text-sm mb-1">HTMLレポート</span>
-                                <p class="text-[10px] text-gray-600 leading-relaxed">インタラクティブに閲覧できる最新のHTMLレポートを公開しています。最新アップロード日を反映します。</p>
+                                <p class="text-[10px] text-gray-600 leading-relaxed">インタラクティブに閲覧できる最新のHTMLレポートを公開しています。最新登録・更新日時を反映します。</p>
                             </div>
                             <div class="flex flex-col p-4 border border-gray-100 rounded-xl hover:bg-gray-50 transition-colors">
                                 <span class="font-bold text-orange-700 text-sm mb-1">コミック解説</span>
-                                <p class="text-[10px] text-gray-600 leading-relaxed">政策や動向をわかりやすくまとめたコミック解説（PDFビューア）をご覧いただけます。最新アップロード日を反映します。</p>
+                                <p class="text-[10px] text-gray-600 leading-relaxed">政策や動向をわかりやすくまとめたコミック解説（PDFビューア）をご覧いただけます。最新登録・更新日時を反映します。</p>
                             </div>
                             <div class="flex flex-col p-4 border border-gray-100 rounded-xl hover:bg-gray-50 transition-colors">
                                 <span class="font-bold text-rose-700 text-sm mb-1">関連動画チャネル</span>
@@ -391,8 +391,8 @@
         import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
 
         const PUBLIC_UPDATE_APIS = {
-            html: '',
-            comic: ''
+            html: 'https://html-viewer-703b6.web.app/api/latest-interactive-update',
+            comic: 'https://html-viewer-703b6.web.app/api/latest-comic-update'
         };
 
         const firebaseConfigDiet = { apiKey: "AIzaSyD7Tvb6Di--LS4E1AxDPhZo0L5ZKM6EmVs", authDomain: "user-9b981.firebaseapp.com", projectId: "user-9b981", appId: "unknown-diet-app" };
@@ -573,42 +573,60 @@
             setInterval(refresh, 10 * 60 * 1000);
         }
 
+        async function fetchViewerLastUpdated(apiUrl, listUrl) {
+            try {
+                const response = await fetch(apiUrl, { method: 'GET', mode: 'cors', cache: 'no-store' });
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                const result = await response.json();
+                if (!Object.prototype.hasOwnProperty.call(result, 'lastUpdated')) throw new Error('更新APIの形式が不正');
+                return result.lastUpdated;
+            } catch (error) {
+                // Compatibility during API roll-out; existing list endpoints are public metadata only.
+                const response = await fetch(listUrl, { method: 'GET', mode: 'cors', cache: 'no-store' });
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                const result = await response.json();
+                if (!Array.isArray(result.items)) throw new Error('一覧の形式が不正');
+                const times = result.items.flatMap(item => {
+                    const value = item?.updated_at || item?.created_at;
+                    const time = typeof value === 'string' ? Date.parse(value) : NaN;
+                    return Number.isFinite(time) ? [time] : [];
+                });
+                return times.length ? new Date(Math.max(...times)).toISOString() : null;
+            }
+        }
+
         function initLatestUpdateByApi(elementId, apiUrl, label, emptyMessage) {
             const status = document.getElementById(elementId);
             if (!status) return;
-            if (!apiUrl) {
-                status.textContent = '最終更新：取得API未設定';
-                status.classList.remove('status-loading');
-                return;
-            }
-
+            const listUrl = elementId === 'html-status'
+                ? 'https://html-viewer-703b6.web.app/api/interactive/list'
+                : 'https://html-viewer-703b6.web.app/api/pdf-library/list';
+            let refreshing = false;
             const refresh = async () => {
+                if (refreshing) return;
+                refreshing = true;
                 try {
-                    const response = await fetch(apiUrl, {
-                        method: 'GET',
-                        mode: 'cors',
-                        cache: 'no-store'
-                    });
-                    if (!response.ok) throw new Error('HTTP ' + response.status);
-                    const result = await response.json();
-                    if (!result.lastUpdated) {
+                    const lastUpdated = await fetchViewerLastUpdated(apiUrl, listUrl);
+                    if (!lastUpdated) {
                         status.textContent = `最終更新：${emptyMessage}`;
                         status.classList.remove('status-loading');
                         status.dataset.loaded = 'true';
                         return;
                     }
-                    const date = new Date(result.lastUpdated);
+                    const date = new Date(lastUpdated);
                     if (Number.isNaN(date.getTime())) throw new Error('更新日時の形式が不正');
                     updateStatusDisplay(elementId, date);
                 } catch (error) {
                     console.warn(`${label}更新日時の取得エラー:`, error);
                     status.textContent = '最終更新：取得できません';
                     status.classList.remove('status-loading');
+                } finally {
+                    refreshing = false;
                 }
             };
-
             refresh();
             setInterval(refresh, 10 * 60 * 1000);
+            window.addEventListener('focus', refresh);
         }
 
         const initDiet = async () => {
