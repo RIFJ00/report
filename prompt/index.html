@@ -231,11 +231,8 @@
                 <div class="bg-emerald-50 text-emerald-800 p-3 rounded-lg text-xs mb-4">
                     以下のプロンプトは直接編集（追加・修正・削除）が可能です。整えた後にコピーしてChatGPT等へ貼り付けてください。
                 </div>
-                <div class="mb-4">
-                    <label class="block text-xs font-bold text-slate-700 mb-1">ベースカラーの設定 <span class="text-slate-400 font-normal">※空欄の場合はAIが内容に応じて自動判別します</span></label>
-                    <input type="text" id="slide-color" placeholder="例: ネイビー、緑色、アースカラー" oninput="updateSlidePreview()" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                </div>
-                <textarea id="slide-prompt-text" class="w-full h-96 border border-slate-300 rounded-lg p-4 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none resize-y font-mono leading-relaxed text-slate-800"></textarea>
+                <div id="slide-color-builder-root" class="mb-4"></div>
+                <textarea id="slide-prompt-text" oninput="markColorModalEdited('slide')" class="w-full h-96 border border-slate-300 rounded-lg p-4 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none resize-y font-mono leading-relaxed text-slate-800"></textarea>
             </div>
             <div class="p-4 border-t border-slate-100 bg-slate-50 flex justify-end space-x-3 rounded-b-xl shrink-0">
                 <button onclick="closeSlideModal()" class="px-5 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors focus:outline-none">閉じる</button>
@@ -297,37 +294,35 @@
                 </div>
 
                 <!-- コミック専用オプション -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    <div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="flex flex-col justify-between">
                         <label for="comic-format" class="block text-xs font-bold text-slate-700 mb-1">コミック構成・形式</label>
-                        <select id="comic-format" onchange="updateComicPreview()" class="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                        <select id="comic-format" onchange="updateComicPreview()" class="w-full h-9 px-2.5 box-border border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none cursor-pointer">
                             <option value="4koma">4コマ漫画（起承転結・SNS向け）</option>
                             <option value="1page" selected>1ページ解説漫画（6〜8コマ構成）</option>
                             <option value="multipage">複数ページ解説コミック（詳細解説）</option>
                             <option value="wide169">横長ワイド漫画（16:9・Web/スライド向け）</option>
                         </select>
                     </div>
-                    <div>
+                    <div class="flex flex-col justify-between">
                         <label for="comic-art-style" class="block text-xs font-bold text-slate-700 mb-1">コミックの画風アレンジ</label>
-                        <select id="comic-art-style" onchange="updateComicPreview()" class="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                        <select id="comic-art-style" onchange="updateComicPreview()" class="w-full h-9 px-2.5 box-border border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none cursor-pointer">
                             <option value="linked" selected>選択中の「動画 画像」スタイルを漫画化</option>
                             <option value="business-color">王道ビジネス解説漫画（フルカラー）</option>
                             <option value="soft-color">親しみやすい柔らかなカラーコミック</option>
                             <option value="mono-accent">モノクロ線画＋アクセントカラー</option>
                         </select>
                     </div>
-                    <div>
+                    <div class="flex flex-col justify-between">
                         <label for="comic-output-lang" class="block text-xs font-bold text-slate-700 mb-1">出力プロンプト形式</label>
-                        <select id="comic-output-lang" onchange="updateComicPreview()" class="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                        <select id="comic-output-lang" onchange="updateComicPreview()" class="w-full h-9 px-2.5 box-border border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none cursor-pointer">
                             <option value="ja-full" selected>日本語（構成・セリフ＋画像生成一括指示）</option>
                             <option value="en-visual">英語（画像生成AI向けビジュアル重視）</option>
                         </select>
                     </div>
-                    <div>
-                        <label for="comic-color" class="block text-xs font-bold text-slate-700 mb-1">ベースカラー <span class="text-slate-400 font-normal">※任意</span></label>
-                        <input type="text" id="comic-color" placeholder="例: ネイビー、暖色系" oninput="updateComicPreview()" class="w-full border border-slate-300 rounded-lg p-2 text-xs focus:ring-2 focus:ring-orange-500 focus:outline-none">
-                    </div>
                 </div>
+
+                <div id="comic-color-builder-root"></div>
 
                 <!-- プロンプトプレビュー -->
                 <div class="flex flex-col flex-grow">
@@ -335,7 +330,7 @@
                         プロンプトプレビュー
                         <span class="font-normal text-slate-400">直接編集・微調整してからコピーできます</span>
                     </label>
-                    <textarea id="comic-prompt-text" class="w-full h-80 border border-slate-300 rounded-lg p-4 text-xs focus:ring-2 focus:ring-orange-500 focus:outline-none resize-y font-mono leading-relaxed text-slate-800"></textarea>
+                    <textarea id="comic-prompt-text" oninput="markColorModalEdited('comic')" class="w-full h-80 border border-slate-300 rounded-lg p-4 text-xs focus:ring-2 focus:ring-orange-500 focus:outline-none resize-y font-mono leading-relaxed text-slate-800"></textarea>
                 </div>
             </div>
             <div class="p-4 border-t border-slate-100 bg-slate-50 flex justify-end space-x-3 rounded-b-xl shrink-0">
@@ -364,11 +359,8 @@
                 <div class="bg-sky-50 text-sky-800 p-3 rounded-lg text-xs mb-4">
                     以下のプロンプトは直接編集（追加・修正・削除）が可能です。色調を指定しない場合は、資料のテーマに合わせた自動設定になります。
                 </div>
-                <div class="mb-4">
-                    <label for="site-color" class="block text-xs font-bold text-slate-700 mb-1">メインの色調指定 <span class="text-slate-400 font-normal">※空欄の場合は資料のテーマに合わせて自動選定します</span></label>
-                    <input type="text" id="site-color" placeholder="例: 落ち着いた緑、ネイビー、温かみのあるオレンジ" oninput="updateSitePreview()" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
-                </div>
-                <textarea id="site-prompt-text" class="w-full h-96 border border-slate-300 rounded-lg p-4 text-xs focus:ring-2 focus:ring-sky-500 focus:outline-none resize-y font-mono leading-relaxed text-slate-800"></textarea>
+                <div id="site-color-builder-root" class="mb-4"></div>
+                <textarea id="site-prompt-text" oninput="markColorModalEdited('site')" class="w-full h-96 border border-slate-300 rounded-lg p-4 text-xs focus:ring-2 focus:ring-sky-500 focus:outline-none resize-y font-mono leading-relaxed text-slate-800"></textarea>
             </div>
             <div class="p-4 border-t border-slate-100 bg-slate-50 flex justify-end space-x-3 rounded-b-xl shrink-0">
                 <button onclick="closeSiteModal()" class="px-5 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors focus:outline-none">閉じる</button>
@@ -382,7 +374,7 @@
 
     <!-- 解説画像作成 モーダル -->
     <div id="image-desc-modal" class="fixed inset-0 bg-slate-900 bg-opacity-50 flex items-center justify-center z-50 hidden opacity-0 transition-opacity duration-300 overflow-y-auto pt-10 pb-10">
-        <div class="bg-white rounded-xl shadow-xl max-w-2xl w-full mx-4 transform scale-95 transition-transform duration-300 flex flex-col max-h-[90vh]" id="image-desc-modal-content">
+        <div class="bg-white rounded-xl shadow-xl max-w-4xl w-full mx-4 transform scale-95 transition-transform duration-300 flex flex-col max-h-[90vh]" id="image-desc-modal-content">
             <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-pink-50 rounded-t-xl shrink-0">
                 <h3 class="text-xl font-bold text-pink-800 flex items-center">
                     <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
@@ -393,16 +385,13 @@
                 </button>
             </div>
             <div class="p-6 overflow-y-auto min-h-0 flex-1 text-sm text-slate-700 flex flex-col space-y-4">
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">ベースカラーの設定 <span class="text-slate-400 font-normal">※空欄の場合はAIにお任せになります</span></label>
-                    <input type="text" id="image-desc-color" placeholder="例: 青、アースカラー、ネイビー" value="" oninput="updateImageDescPreview()" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-pink-500 focus:outline-none">
-                </div>
+                <div id="image-desc-color-builder-root"></div>
                 <div class="flex flex-col flex-grow">
                     <label class="block text-xs font-bold text-slate-700 mb-1 flex justify-between items-end">
                         プロンプトプレビュー
                         <span class="font-normal text-slate-400">自由に編集・追加できます</span>
                     </label>
-                    <textarea id="image-desc-preview" class="w-full h-40 border border-slate-300 rounded-lg p-4 text-xs focus:ring-2 focus:ring-pink-500 focus:outline-none resize-y font-mono leading-relaxed text-slate-800"></textarea>
+                    <textarea id="image-desc-preview" oninput="markColorModalEdited('image-desc')" class="w-full h-56 border border-slate-300 rounded-lg p-4 text-xs focus:ring-2 focus:ring-pink-500 focus:outline-none resize-y font-mono leading-relaxed text-slate-800"></textarea>
                 </div>
             </div>
             <div class="p-4 border-t border-slate-100 bg-slate-50 flex justify-end space-x-3 rounded-b-xl shrink-0">
@@ -592,6 +581,7 @@
                         <li><strong>コミック：</strong> 選択中の人物設定・服装・音声・台本・動画画像・拡張設定を自動連動させた解説漫画プロンプトを作成できます。</li>
                         <li><strong>サイト：</strong> 公的資料・政策レポートの要点を短時間で把握できる解説レポート型サイト構築用プロンプトを作成できます（色調の自動選定／メイン指定に対応）。</li>
                         <li><strong>解説画像：</strong> ベースカラーを指定したインフォグラフィック・解説画像用プロンプトを作成できます。</li>
+                        <li><strong>配色プロンプトビルダー（スライド〜解説画像共通）：</strong> 自由な指定色入力に加え、ベースカラー28色・アクセントカラー24色・配色バランス方針をプルダウンから選ぶだけで、HEXコード付き配色プロンプトを自動生成・コピー・本文へ貼り付けできます。</li>
                     </ul>
                 </section>
             </div>
@@ -2186,7 +2176,561 @@
         }
 
         // --- スライド作成機能 ---
+        // ==========================================
+        // --- 配色指定プロンプト 自動生成ビルダー共通データ＆ロジック ---
+        // ==========================================
+        const BASE_COLOR_CATEGORIES = [
+            "1. 無彩色・ホワイト系",
+            "2. ナチュラル・ベージュ系",
+            "3. ダーク・重厚系",
+            "4. ペール・くすみカラー系",
+            "5. 和モダン・伝統色系",
+            "6. Googleカラー系"
+        ];
+
+        // プロンプト用ベースカラー一覧（全28色・Googleカラー＆2種アクセント収録）
+        const BASE_COLORS = [
+            { id: "1", category: "1. 無彩色・ホワイト系", name: "ピュアホワイト", hex: "#FFFFFF", subHex: "-", textHex: "#222222", accent1Name: "ロイヤルブルー", accent1Hex: "#1D4ED8", accent1Id: "7", accent2: "エメラルド (#059669)", brightness: "ライト", impression: "最も明るく清潔感がある。情報量の多いWebサイト・解説資料・報告書" },
+            { id: "2", category: "1. 無彩色・ホワイト系", name: "オフホワイト / アイボリー", hex: "#F8F8F4", subHex: "#FFFFF0", textHex: "#333333", accent1Name: "ディープネイビー", accent1Hex: "#1E3A5F", accent1Id: "8", accent2: "テラコッタ (#C2410C)", brightness: "ライト", impression: "目が疲れにくく温かみがある。長文記事・読み物・落ち着いた資料" },
+            { id: "3", category: "1. 無彩色・ホワイト系", name: "ライトグレー", hex: "#EAEAEA", subHex: "#D9D9D9", textHex: "#222222", accent1Name: "ティールブルー", accent1Hex: "#0F766E", accent1Id: "9", accent2: "コーラルレッド (#DC2626)", brightness: "ライト", impression: "無機質で洗練された印象。白カードを載せるダッシュボードやモダンUI" },
+            { id: "4", category: "1. 無彩色・ホワイト系", name: "チャコールグレー / ブラック", hex: "#1A1A1A", subHex: "#333333", textHex: "#F5F5F5", accent1Name: "アンバーゴールド", accent1Hex: "#F59E0B", accent1Id: "14", accent2: "シアン (#06B6D4)", brightness: "ダーク", impression: "ダークモード、高級感・重厚感・テック感の演出" },
+            { id: "5", category: "1. 無彩色・ホワイト系", name: "クールホワイト / スノー", hex: "#F7F9FC", subHex: "#F0F4F8", textHex: "#1E293B", accent1Name: "コバルトブルー", accent1Hex: "#2563EB", accent1DarkHex: "#1D4ED8", accent1TextHex: "#FFFFFF", accent1Role: "誠実・論理性・データ分析やSaaS・政策レポートUIの主要アクション", accent2: "インディゴ (#4F46E5)", brightness: "ライト", impression: "わずかに青みを含む清潔な白。SaaS、データ分析・政策レポートUIに最適" },
+            { id: "6", category: "1. 無彩色・ホワイト系", name: "スレートグレー", hex: "#475569", subHex: "#64748B", textHex: "#F8FAFC", accent1Name: "スカイブルー", accent1Hex: "#38BDF8", accent1Id: "19", accent2: "ライムイエロー (#FACC15)", brightness: "ダーク", impression: "黒ほど重すぎない洗練されたダークグレー。落ち着いたビジネス・分析ツール向け" },
+
+            { id: "7", category: "2. ナチュラル・ベージュ系", name: "ベージュ", hex: "#F5F5DC", subHex: "#E6D8C5", textHex: "#3E362E", accent1Name: "テラコッタ", accent1Hex: "#B45309", accent1Id: "13", accent2: "フォレストグリーン (#2E6F40)", brightness: "ライト", impression: "柔らかく穏やか。ライフスタイル・地域紹介・親しみやすい解説サイト" },
+            { id: "8", category: "2. ナチュラル・ベージュ系", name: "グレージュ", hex: "#C8C2B8", subHex: "#D6D1C7", textHex: "#2C2A29", accent1Name: "バーントアンバー", accent1Hex: "#7C2D12", accent1DarkHex: "#5C210D", accent1TextHex: "#FFFFFF", accent1Role: "温かみと深みのある引き締め・洗練された大人っぽい強調", accent2: "スレートブルー (#334155)", brightness: "ミディアム", impression: "上品さと温かみを両立。トレンド感のある洗練されたポートフォリオや紹介ページ" },
+            { id: "9", category: "2. ナチュラル・ベージュ系", name: "サンド / タンベージュ", hex: "#D2B48C", subHex: "#C4A484", textHex: "#2B2118", accent1Name: "ディープオリーブ", accent1Hex: "#3F6212", accent1Id: "18", accent2: "ネイビー (#1E3A8A)", brightness: "ミディアム", impression: "落ち着きと大人っぽさ。クラフト・歴史・文化系のコンテンツ" },
+            { id: "10", category: "2. ナチュラル・ベージュ系", name: "クリーム / バニラ", hex: "#FAF3E0", subHex: "#FFFDD0", textHex: "#3D3126", accent1Name: "フォレストグリーン", accent1Hex: "#2E6F40", accent1Id: "17", accent2: "マスタード (#CA8A04)", brightness: "ライト", impression: "明るく優しい印象。教育・食・福祉・コミュニティ向けの親和性が高い配色" },
+            { id: "11", category: "2. ナチュラル・ベージュ系", name: "ウォームグレー", hex: "#E5E0D8", subHex: "#DDD6CC", textHex: "#292524", accent1Name: "錆朱 (さびしゅ)", accent1Hex: "#9A3412", accent1Id: "23", accent2: "ディープティール (#115E59)", brightness: "ライト", impression: "ベージュより都会的でライトグレーより温かい万能色。建築・編集記事・ギャラリー向け" },
+
+            { id: "12", category: "3. ダーク・重厚系", name: "ダークブラウン", hex: "#4A3B32", subHex: "#3B2F28", textHex: "#F7F3EE", accent1Name: "アンティークゴールド", accent1Hex: "#D97706", accent1Id: "14", accent2: "セージ (#84A98C)", brightness: "ダーク", impression: "木目やレザーを連想させるクラシック感。カフェ・雑貨・重厚な物語性のある企画" },
+            { id: "13", category: "3. ダーク・重厚系", name: "ネイビー", hex: "#1B2A4A", subHex: "#162447", textHex: "#FFFFFF", accent1Name: "シャンパンゴールド", accent1Hex: "#EAB308", accent1Id: "15", accent2: "スカイシアン (#38BDF8)", brightness: "ダーク", impression: "知的で高い信頼感。ビジネス資料・官公庁/政策系・金融・コーポレートサイト" },
+            { id: "14", category: "3. ダーク・重厚系", name: "ミッドナイトブルー", hex: "#0F172A", subHex: "#111827", textHex: "#F1F5F9", accent1Name: "シアンアクセント", accent1Hex: "#22D3EE", accent1Id: "19", accent2: "バイオレット (#A78BFA)", brightness: "ダーク", impression: "現代的なダークUIの定番。高度なデータ可視化、テック系・AI系ツールに最適" },
+            { id: "15", category: "3. ダーク・重厚系", name: "ディープフォレスト", hex: "#1B3B2B", subHex: "#142D20", textHex: "#F2F7F4", accent1Name: "ブロンズゴールド", accent1Hex: "#CA8A04", accent1DarkHex: "#A16207", accent1TextHex: "#FFFFFF", accent1Role: "格式・伝統・信頼感を引き立てる上質なハイライト", accent2: "ミント (#6EE7B7)", brightness: "ダーク", impression: "格式・伝統・環境・資産運用などの信頼感と落ち着きを演出する濃緑" },
+            { id: "16", category: "3. ダーク・重厚系", name: "バーガンディ / ワイン", hex: "#4A1C24", subHex: "#38151C", textHex: "#FAF5F5", accent1Name: "ウォームゴールド", accent1Hex: "#F59E0B", accent1Id: "14", accent2: "ローズピンク (#FDA4AF)", brightness: "ダーク", impression: "格調高さ・文化・芸術・プレミアムブランドや特別企画の演出" },
+
+            { id: "17", category: "4. ペール・くすみカラー系", name: "ペールブルー / アイスブルー", hex: "#EBF3F5", subHex: "#E0F2FE", textHex: "#1E2D3B", accent1Name: "オーシャンブルー", accent1Hex: "#0284C7", accent1Id: "10", accent2: "コーラル (#F97316)", brightness: "ライト", impression: "爽やかで涼しげ。医療・テック・データ解説・クリーンな印象のUI" },
+            { id: "18", category: "4. ペール・くすみカラー系", name: "セージグリーン / ペールグリーン", hex: "#E8EFEA", subHex: "#DCE8E0", textHex: "#24332B", accent1Name: "モスグリーン", accent1Hex: "#3F6212", accent1Id: "18", accent2: "ウォームアンバー (#D97706)", brightness: "ライト", impression: "癒やし・オーガニック感。環境・健康・リラックス・自然派テーマ" },
+            { id: "19", category: "4. ペール・くすみカラー系", name: "ダスティピンク / モーヴ", hex: "#EFE6E8", subHex: "#E8DCE0", textHex: "#3B2C30", accent1Name: "ローズブラウン", accent1Hex: "#9D174D", accent1Id: "21", accent2: "シャンパン (#B45309)", brightness: "ライト", impression: "甘さを抑えた大人の雰囲気。美容・ライフスタイル・ソフトな企画" },
+            { id: "20", category: "4. ペール・くすみカラー系", name: "ペールラベンダー", hex: "#F0ECF5", subHex: "#EAE4F2", textHex: "#2E263D", accent1Name: "ディープパープル", accent1Hex: "#6D28D9", accent1Id: "20", accent2: "ティール (#0D9488)", brightness: "ライト", impression: "知性・創造性・未来感。AI・クリエイティブ・先進的な解説サイト向け" },
+            { id: "21", category: "4. ペール・くすみカラー系", name: "ペールイエロー / バター", hex: "#FDF8E2", subHex: "#FEF9C3", textHex: "#3A321C", accent1Name: "ディープアンバー", accent1Hex: "#B45309", accent1Id: "14", accent2: "ロイヤルブルー (#1D4ED8)", brightness: "ライト", impression: "明るく前向きで視認性が高い。お知らせ・教育・親しみやすい解説資料向け" },
+            { id: "22", category: "4. ペール・くすみカラー系", name: "ミストグレー / ブルーグレー", hex: "#E6ECF0", subHex: "#DCE4EA", textHex: "#1E293B", accent1Name: "スチールブルー", accent1Hex: "#1D4ED8", accent1Id: "7", accent2: "クリムゾン (#B91C1C)", brightness: "ライト", impression: "静かで客観的。白書・統計データ・調査レポートなど中立性を重視する資料に最適" },
+
+            { id: "23", category: "5. 和モダン・伝統色系", name: "生成り (きなり)", hex: "#FBF9F5", subHex: "#F5F0E6", textHex: "#2B2623", accent1Name: "藍 (あい)", accent1Hex: "#1E3A5F", accent1Id: "22", accent2: "朱色 (しゅいろ) (#C53030)", brightness: "ライト", impression: "和紙のような自然な白。日本の歴史・文化・小説・落ち着いた読み物に最適" },
+            { id: "24", category: "5. 和モダン・伝統色系", name: "藍鉄 (あいてつ)", hex: "#263238", subHex: "#1F2A30", textHex: "#ECEFF1", accent1Name: "山吹 (やまぶき)", accent1Hex: "#D97706", accent1Id: "24", accent2: "浅葱 (あさぎ) (#38BDF8)", brightness: "ダーク", impression: "深い青みを帯びた黒緑。和モダンなWebサイトや知的なダークモード資料向け" },
+
+            { id: "25", category: "6. Googleカラー系", name: "Google サーフェスホワイト", hex: "#F8F9FA", subHex: "#FFFFFF", textHex: "#202124", accent1Name: "Google ブルー", accent1Hex: "#4285F4", accent1Id: "1", accent2: "Google グリーン (#34A853)", brightness: "ライト", impression: "Google Workspaceや検索画面の標準背景色。極めてクリーンで機能的なUI" },
+            { id: "26", category: "6. Googleカラー系", name: "Google ニュートラルグレー", hex: "#F1F3F4", subHex: "#E8EAED", textHex: "#202124", accent1Name: "Google UIブルー", accent1Hex: "#1A73E8", accent1Id: "1", accent2: "Google レッド (#EA4335)", brightness: "ライト", impression: "検索バーやサブパネルに使われる定番グレー。白カードとの階層表現に最適" },
+            { id: "27", category: "6. Googleカラー系", name: "Google ライトブルーサーフェス", hex: "#E8F0FE", subHex: "#D2E3FC", textHex: "#174EA6", accent1Name: "Google ブルー", accent1Hex: "#4285F4", accent1Id: "1", accent2: "Google イエロー (#FBBC05)", brightness: "ライト", impression: "Googleアプリの選択状態やハイライト背景の定番色。親しみやすく先進的な印象" },
+            { id: "28", category: "6. Googleカラー系", name: "Google ダークサーフェス", hex: "#202124", subHex: "#303134", textHex: "#E8EAED", accent1Name: "Google ライトブルー", accent1Hex: "#8AB4F8", accent1Id: "5", accent2: "Google グリーン (#81C995)", brightness: "ダーク", impression: "Google Chrome・Material Darkの標準ダーク背景。目に優しく長時間の閲覧に最適" }
+        ];
+
+        const ACCENT_COLOR_CATEGORIES = [
+            "1. Googleカラー系",
+            "2. ビジネス・知的系",
+            "3. 強調・温もり系",
+            "4. 自然・安心系",
+            "5. クリエイティブ・UI系",
+            "6. 和モダン・伝統色系"
+        ];
+
+        // プロンプト用アクセントカラー一覧（全24色・Google公式カラー収録）
+        const ACCENT_COLORS = [
+            { id: "1", category: "1. Googleカラー系", name: "Google ブルー", mainHex: "#4285F4", darkHex: "#1A73E8", btnTextHex: "#FFFFFF", role: "信頼・先進性・主要アクション（CTAボタン・リンク・見出しの王道）" },
+            { id: "2", category: "1. Googleカラー系", name: "Google レッド", mainHex: "#EA4335", darkHex: "#D93025", btnTextHex: "#FFFFFF", role: "注目・警告・重要数値の強調・エラー表示・エネルギー感" },
+            { id: "3", category: "1. Googleカラー系", name: "Google イエロー", mainHex: "#FBBC05", darkHex: "#F9AB00", btnTextHex: "#202124", role: "明るさ・親しみやすさ・ハイライト・バッジ・注意喚起" },
+            { id: "4", category: "1. Googleカラー系", name: "Google グリーン", mainHex: "#34A853", darkHex: "#1E8E3E", btnTextHex: "#FFFFFF", role: "成功・成長・安心感・環境・ポジティブな指標（上昇・達成）" },
+            { id: "5", category: "1. Googleカラー系", name: "Google ダーク用ライトブルー", mainHex: "#8AB4F8", darkHex: "#669DF6", btnTextHex: "#202124", role: "ダークモード専用の高視認性ブルー。暗背景でも滲まず読みやすい" },
+            { id: "6", category: "1. Googleカラー系", name: "Google 4色マルチアクセント", mainHex: "#4285F4", darkHex: "#EA4335", btnTextHex: "#FFFFFF", multiHex: "#4285F4 / #EA4335 / #FBBC05 / #34A853", role: "青・赤・黄・緑の4色をグラフ系列やカテゴリタグに均等配分する構成" },
+
+            { id: "7", category: "2. ビジネス・知的系", name: "ロイヤルブルー", mainHex: "#1D4ED8", darkHex: "#1E40AF", btnTextHex: "#FFFFFF", role: "誠実・論理性・公式感。官公庁資料・政策レポート・企業サイトの定番" },
+            { id: "8", category: "2. ビジネス・知的系", name: "ディープネイビー", mainHex: "#1E3A5F", darkHex: "#0F172A", btnTextHex: "#FFFFFF", role: "重厚感・権威・安定感。見出し帯・ヘッダー・重要枠線の引き締め役" },
+            { id: "9", category: "2. ビジネス・知的系", name: "ティールブルー", mainHex: "#0F766E", darkHex: "#115E59", btnTextHex: "#FFFFFF", role: "知性と現代的センスの両立。データ分析・SaaS・医療・環境レポート向け" },
+            { id: "10", category: "2. ビジネス・知的系", name: "オーシャンブルー", mainHex: "#0284C7", darkHex: "#0369A1", btnTextHex: "#FFFFFF", role: "爽快感・透明感・清潔感。テック・水・エネルギー・解説インフォグラフィック" },
+            { id: "11", category: "2. ビジネス・知的系", name: "インディゴ", mainHex: "#4F46E5", darkHex: "#4338CA", btnTextHex: "#FFFFFF", role: "先進性・AI・デジタル・論理的思考。スタートアップやWebアプリUIの定番" },
+
+            { id: "12", category: "3. 強調・温もり系", name: "コーラルレッド / クリムゾン", mainHex: "#DC2626", darkHex: "#B91C1C", btnTextHex: "#FFFFFF", role: "強い注目・警告・課題提起・重要KPIのハイライト（使いすぎ注意）" },
+            { id: "13", category: "3. 強調・温もり系", name: "テラコッタ / バーントオレンジ", mainHex: "#C2410C", darkHex: "#9A3412", btnTextHex: "#FFFFFF", role: "温かみ・親しみやすさ・クラフト感。ナチュラル系背景と抜群の相性" },
+            { id: "14", category: "3. 強調・温もり系", name: "アンバーゴールド", mainHex: "#D97706", darkHex: "#B45309", btnTextHex: "#FFFFFF", role: "高級感・注目・知見の強調。ダークテーマにもライトテーマにも映える万能色" },
+            { id: "15", category: "3. 強調・温もり系", name: "シャンパンゴールド", mainHex: "#EAB308", darkHex: "#CA8A04", btnTextHex: "#1E293B", role: "格式・プレミアム感・ハイライト。ネイビーや濃色背景での主役アクセント" },
+
+            { id: "16", category: "4. 自然・安心系", name: "エメラルドグリーン", mainHex: "#059669", darkHex: "#047857", btnTextHex: "#FFFFFF", role: "成長・前進・ポジティブ指標・サステナビリティ・安心感" },
+            { id: "17", category: "4. 自然・安心系", name: "フォレストグリーン", mainHex: "#2E6F40", darkHex: "#166534", btnTextHex: "#FFFFFF", role: "自然・伝統・堅実さ。環境政策・地域振興・食や福祉のテーマに最適" },
+            { id: "18", category: "4. 自然・安心系", name: "モスグリーン / オリーブ", mainHex: "#3F6212", darkHex: "#365314", btnTextHex: "#FFFFFF", role: "知的で大人っぽい自然派。歴史・文化・オーガニック系コンテンツ向け" },
+
+            { id: "19", category: "5. クリエイティブ・UI系", name: "シアン / スカイブルー", mainHex: "#06B6D4", darkHex: "#0891B2", btnTextHex: "#FFFFFF", role: "未来感・データ可視化・テクノロジー。ダークUIで最も映えるアクセント" },
+            { id: "20", category: "5. クリエイティブ・UI系", name: "ディープパープル / バイオレット", mainHex: "#6D28D9", darkHex: "#5B21B6", btnTextHex: "#FFFFFF", role: "創造性・AI・独自性・プレミアム感。先進的な解説やクリエイティブ企画向け" },
+            { id: "21", category: "5. クリエイティブ・UI系", name: "ローズブラウン / マゼンタ", mainHex: "#9D174D", darkHex: "#831843", btnTextHex: "#FFFFFF", role: "上品な華やかさ・大人の洗練。美容・文化・ライフスタイル・女性向け企画" },
+
+            { id: "22", category: "6. 和モダン・伝統色系", name: "藍 (あい)", mainHex: "#1E3A5F", darkHex: "#152942", btnTextHex: "#FFFFFF", role: "日本の伝統的な知性と誠実さ。和紙系背景との相性が極めて高い" },
+            { id: "23", category: "6. 和モダン・伝統色系", name: "朱色 (しゅいろ) / 錆朱", mainHex: "#C53030", darkHex: "#9A3412", btnTextHex: "#FFFFFF", role: "印章のような凛とした強調。見出しアイコンやワンポイントの引き締めに最適" },
+            { id: "24", category: "6. 和モダン・伝統色系", name: "山吹 (やまぶき)", mainHex: "#D97706", darkHex: "#B45309", btnTextHex: "#FFFFFF", role: "華やかさと落ち着きを兼ね備えた日本の黄金色。濃紺や藍鉄の背景に映える" }
+        ];
+
+        // 配色バランス方針プルダウン選択肢（先頭がデフォルト）
+        const COLOR_BALANCE_OPTIONS = [
+            "ベース70%・メイン25%・アクセント5%の黄金比で視認性重視",
+            "ベース80%・メイン15%・アクセント5%の余白・可読性最優先（長文・公的資料向け）",
+            "ベース60%・メイン30%・アクセント10%のメリハリ重視（スライド・図解向け）",
+            "ベース75%・メイン20%・アクセント5%の落ち着いたコントラスト重視",
+            "ベース65%・メイン20%・アクセント15%の視線誘導・華やかさ重視（SNS・コミック向け）"
+        ];
+
+        const COLOR_BUILDER_MODAL_CONFIG = {
+            'slide': {
+                rootId: 'slide-color-builder-root',
+                inputId: 'slide-color',
+                textareaId: 'slide-prompt-text',
+                placeholder: '例: ネイビー、緑色、アースカラー',
+                manualLabel: '指定色（手入力）',
+                manualHint: '※ベースカラー未選択時に適用（空欄ならAI自動判別）',
+                defaultAccentDesc: '自動（ベース推奨色／未選択時はテーマに調和する既定色）',
+                ringClass: 'focus:ring-emerald-500',
+                accentBg: 'bg-emerald-50',
+                accentBorder: 'border-emerald-200',
+                accentText: 'text-emerald-800',
+                btnClass: 'bg-emerald-600 hover:bg-emerald-700 text-white'
+            },
+            'comic': {
+                rootId: 'comic-color-builder-root',
+                inputId: 'comic-color',
+                textareaId: 'comic-prompt-text',
+                placeholder: '例: ネイビー、暖色系、アースカラー',
+                manualLabel: '指定色（手入力）',
+                manualHint: '※ベースカラー未選択時に適用（空欄ならAI自動判別）',
+                defaultAccentDesc: '自動（ベース推奨色／未選択時はテーマに調和する既定色）',
+                ringClass: 'focus:ring-orange-500',
+                accentBg: 'bg-orange-50',
+                accentBorder: 'border-orange-200',
+                accentText: 'text-orange-800',
+                btnClass: 'bg-orange-600 hover:bg-orange-700 text-white'
+            },
+            'site': {
+                rootId: 'site-color-builder-root',
+                inputId: 'site-color',
+                textareaId: 'site-prompt-text',
+                placeholder: '例: 落ち着いた緑、ネイビー、温かみのあるオレンジ',
+                manualLabel: '指定色（手入力）',
+                manualHint: '※ベースカラー未選択時にメイン色調として適用（空欄なら自動選定）',
+                defaultAccentDesc: '自動（ベース推奨色／未選択時は白背景＋テーマ自動選定）',
+                ringClass: 'focus:ring-sky-500',
+                accentBg: 'bg-sky-50',
+                accentBorder: 'border-sky-200',
+                accentText: 'text-sky-800',
+                btnClass: 'bg-sky-600 hover:bg-sky-700 text-white'
+            },
+            'image-desc': {
+                rootId: 'image-desc-color-builder-root',
+                inputId: 'image-desc-color',
+                textareaId: 'image-desc-preview',
+                placeholder: '例: 青、アースカラー、ネイビー',
+                manualLabel: '指定色（手入力）',
+                manualHint: '※ベースカラー未選択時に適用（空欄ならAIにお任せ）',
+                defaultAccentDesc: '自動（ベース推奨色／未選択時はデフォルトのGoogleカラー系）',
+                ringClass: 'focus:ring-pink-500',
+                accentBg: 'bg-pink-50',
+                accentBorder: 'border-pink-200',
+                accentText: 'text-pink-800',
+                btnClass: 'bg-pink-600 hover:bg-pink-700 text-white'
+            }
+        };
+
+        // 各モーダルのプロンプトが手動編集されたかどうかを管理
+        const colorModalManualEdited = {
+            'slide': false,
+            'comic': false,
+            'site': false,
+            'image-desc': false
+        };
+
+        function markColorModalEdited(prefix) {
+            colorModalManualEdited[prefix] = true;
+        }
+
+        // 各モーダル内に共通の「カラー設定＆配色プロンプトビルダー」UIを生成
+        function initColorBuilders() {
+            Object.keys(COLOR_BUILDER_MODAL_CONFIG).forEach(prefix => {
+                const cfg = COLOR_BUILDER_MODAL_CONFIG[prefix];
+                const root = document.getElementById(cfg.rootId);
+                if (!root) return;
+
+                const baseOptGroupsHtml = BASE_COLOR_CATEGORIES.map(cat => {
+                    const options = BASE_COLORS.filter(c => c.category === cat)
+                        .map(c => `<option value="${c.id}">${c.name} (${c.hex}) [${c.brightness}]</option>`)
+                        .join('');
+                    return `<optgroup label="${cat}">${options}</optgroup>`;
+                }).join('');
+
+                const accentOptGroupsHtml = ACCENT_COLOR_CATEGORIES.map(cat => {
+                    const options = ACCENT_COLORS.filter(c => c.category === cat)
+                        .map(c => `<option value="${c.id}">${c.name} (${c.mainHex})</option>`)
+                        .join('');
+                    return `<optgroup label="${cat}">${options}</optgroup>`;
+                }).join('');
+
+                const balanceOptionsHtml = COLOR_BALANCE_OPTIONS.map((opt, idx) =>
+                    `<option value="${opt}" ${idx === 0 ? 'selected' : ''}>${opt}${idx === 0 ? ' [デフォルト]' : ''}</option>`
+                ).join('');
+
+                root.innerHTML = `
+                    <div class="border ${cfg.accentBorder} rounded-xl bg-slate-50/70 p-3.5 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold ${cfg.accentText} flex items-center">
+                                <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"></path></svg>
+                                カラー設定 ＆ 配色プロンプト生成ビルダー
+                            </span>
+                            <button type="button" onclick="resetColorBuilder('${prefix}')" class="text-[11px] text-slate-500 hover:text-slate-800 bg-white border border-slate-200 px-2 py-0.5 rounded transition-colors focus:outline-none">
+                                カラー設定をリセット
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div class="flex flex-col justify-between">
+                                <label for="${cfg.inputId}" class="block text-[11px] font-bold text-slate-700 mb-1">
+                                    ${cfg.manualLabel} <span class="text-slate-400 font-normal">${cfg.manualHint}</span>
+                                </label>
+                                <input type="text" id="${cfg.inputId}" placeholder="${cfg.placeholder}" oninput="onColorBuilderChange('${prefix}')" class="w-full h-9 px-2.5 box-border border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 ${cfg.ringClass} focus:outline-none">
+                            </div>
+                            <div class="flex flex-col justify-between">
+                                <label for="${prefix}-base-select" class="block text-[11px] font-bold text-slate-700 mb-1">
+                                    ベースカラーを選択（28色） <span class="text-slate-400 font-normal">※未選択時は指定色に連動</span>
+                                </label>
+                                <select id="${prefix}-base-select" onchange="onColorBuilderChange('${prefix}')" class="w-full h-9 px-2.5 box-border border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 ${cfg.ringClass} focus:outline-none cursor-pointer">
+                                    <option value="">選択しない（入力した指定色に合わせる） [デフォルト]</option>
+                                    ${baseOptGroupsHtml}
+                                </select>
+                            </div>
+                            <div class="flex flex-col justify-between">
+                                <label for="${prefix}-accent-select" class="block text-[11px] font-bold text-slate-700 mb-1">
+                                    アクセントカラーを選択（24色）
+                                </label>
+                                <select id="${prefix}-accent-select" onchange="onColorBuilderChange('${prefix}')" class="w-full h-9 px-2.5 box-border border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 ${cfg.ringClass} focus:outline-none cursor-pointer">
+                                    <option value="auto">${cfg.defaultAccentDesc}</option>
+                                    ${accentOptGroupsHtml}
+                                </select>
+                            </div>
+                            <div class="flex flex-col justify-between">
+                                <label for="${prefix}-balance-select" class="block text-[11px] font-bold text-slate-700 mb-1">
+                                    配色バランス方針
+                                </label>
+                                <select id="${prefix}-balance-select" onchange="onColorBuilderChange('${prefix}')" class="w-full h-9 px-2.5 box-border border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 ${cfg.ringClass} focus:outline-none cursor-pointer">
+                                    ${balanceOptionsHtml}
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- 自動抽出カラー見本＆ステータス表示 -->
+                        <div id="${prefix}-color-swatch-bar" class="bg-white border border-slate-200 rounded-lg p-2.5 flex flex-wrap items-center gap-3 text-[11px]"></div>
+
+                        <!-- 生成された配色プロンプト（単体コピー＆下欄への貼り付け対応） -->
+                        <details class="bg-white border border-slate-200 rounded-lg group">
+                            <summary class="px-3 py-2 text-xs font-bold text-slate-700 cursor-pointer flex items-center justify-between select-none hover:bg-slate-50 rounded-lg">
+                                <span>📋 生成された配色プロンプト（単体コピー・下のプロンプトへ貼り付け）</span>
+                                <svg class="w-4 h-4 text-slate-400 transform group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </summary>
+                            <div class="p-3 pt-1 border-t border-slate-100 space-y-2">
+                                <textarea id="${prefix}-color-prompt-output" readonly rows="5" class="w-full border border-slate-200 bg-slate-50 rounded-lg p-2.5 text-[11px] font-mono leading-relaxed text-slate-700 focus:outline-none resize-y"></textarea>
+                                <div class="flex flex-wrap justify-end gap-2">
+                                    <button type="button" onclick="copyGeneratedColorPrompt('${prefix}', this)" class="px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition-colors focus:outline-none flex items-center">
+                                        <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                                        配色プロンプトをコピー
+                                    </button>
+                                    <button type="button" onclick="pasteColorPromptToMain('${prefix}')" class="px-3 py-1.5 text-xs font-medium ${cfg.btnClass} rounded-lg transition-colors focus:outline-none flex items-center">
+                                        <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+                                        下のプロンプトへ貼り付け
+                                    </button>
+                                </div>
+                            </div>
+                        </details>
+                    </div>
+                `;
+
+                renderColorBuilderMeta(prefix);
+            });
+        }
+
+        // 現在の配色ビルダー設定値を解決して返す
+        function getResolvedColorSettings(prefix) {
+            const cfg = COLOR_BUILDER_MODAL_CONFIG[prefix];
+            const manualEl = document.getElementById(cfg.inputId);
+            const baseEl = document.getElementById(`${prefix}-base-select`);
+            const accentEl = document.getElementById(`${prefix}-accent-select`);
+            const balanceEl = document.getElementById(`${prefix}-balance-select`);
+
+            const manualColor = manualEl ? manualEl.value.trim() : '';
+            const baseId = baseEl ? baseEl.value : '';
+            const accentId = accentEl ? accentEl.value : 'auto';
+            const balance = balanceEl ? balanceEl.value : COLOR_BALANCE_OPTIONS[0];
+            const isDefaultBalance = balance === COLOR_BALANCE_OPTIONS[0];
+
+            const baseObj = baseId ? BASE_COLORS.find(c => c.id === baseId) || null : null;
+            let accentObj = null;
+            let accentAutoResolved = null;
+
+            if (accentId && accentId !== 'auto') {
+                accentObj = ACCENT_COLORS.find(c => c.id === accentId) || null;
+            } else if (baseObj) {
+                // ベースカラーが選択されていてアクセントが「自動」のときは、ベースに最適な推奨アクセント①を自動採用
+                const linkedAccent = baseObj.accent1Id ? ACCENT_COLORS.find(a => a.id === baseObj.accent1Id) : null;
+                accentAutoResolved = {
+                    name: baseObj.accent1Name,
+                    mainHex: baseObj.accent1Hex,
+                    darkHex: baseObj.accent1DarkHex || (linkedAccent ? linkedAccent.darkHex : baseObj.accent1Hex),
+                    btnTextHex: baseObj.accent1TextHex || (linkedAccent ? linkedAccent.btnTextHex : '#FFFFFF'),
+                    role: baseObj.accent1Role || (linkedAccent ? linkedAccent.role : 'ベースカラーと相性の良い推奨メインアクセント'),
+                    multiHex: linkedAccent ? linkedAccent.multiHex : null
+                };
+            }
+
+            const effectiveAccent = accentObj || accentAutoResolved;
+            const hasBuilderSelection = Boolean(baseObj || accentObj || !isDefaultBalance);
+
+            return {
+                prefix,
+                manualColor,
+                baseId,
+                accentId,
+                balance,
+                isDefaultBalance,
+                baseObj,
+                accentObj,
+                effectiveAccent,
+                hasBuilderSelection
+            };
+        }
+
+        // Excelの「配色指定プロンプト 自動生成ビルダー」形式のテキストを生成（制作物の種類は不要）
+        function buildColorPromptText(prefix, lang = 'ja') {
+            const s = getResolvedColorSettings(prefix);
+
+            if (lang === 'en') {
+                const lines = ['[Color & Design Specification]'];
+                if (s.baseObj) {
+                    lines.push(`- Base Color: ${s.baseObj.name} (${s.baseObj.hex})`);
+                    lines.push(`- Text Color: ${s.baseObj.textHex} (ensure strong contrast and readability against the background)`);
+                } else if (s.manualColor) {
+                    lines.push(`- Base Color: "${s.manualColor}" tone (matched to the specified color)`);
+                    lines.push(`- Text Color: High-contrast dark/light ink matching the background for optimal legibility`);
+                } else {
+                    lines.push(`- Base Color: Auto-selected to best fit the document theme`);
+                    lines.push(`- Text Color: High-contrast readable text color`);
+                }
+
+                if (s.effectiveAccent) {
+                    const hexDetail = s.effectiveAccent.multiHex
+                        ? s.effectiveAccent.multiHex
+                        : `Main: ${s.effectiveAccent.mainHex} / UI・Emphasis: ${s.effectiveAccent.darkHex}`;
+                    lines.push(`- Accent Color: ${s.effectiveAccent.name} (${hexDetail})`);
+                } else {
+                    lines.push(`- Accent Color: Harmonious auto-selected accent color`);
+                }
+                lines.push(`- Color Balance Policy: ${s.balance}`);
+                return lines.join('\n');
+            }
+
+            // 日本語ビルダー出力
+            let baseLine = '';
+            let textLine = '';
+            let toneBase = '';
+
+            if (s.baseObj) {
+                baseLine = `${s.baseObj.name}（${s.baseObj.hex}）`;
+                textLine = `${s.baseObj.textHex}（背景との十分なコントラストと可読性を確保）`;
+                toneBase = s.baseObj.impression;
+            } else if (s.manualColor) {
+                baseLine = prefix === 'site'
+                    ? `白背景ベース・メイン色調は「${s.manualColor}」系（入力した指定色に合わせる）`
+                    : `「${s.manualColor}」系（入力した指定色に合わせる）`;
+                textLine = prefix === 'site'
+                    ? `黒〜濃いグレー（背景との十分なコントラストと可読性を確保）`
+                    : `背景色に対して十分なコントラストと可読性を確保する文字色`;
+                toneBase = `指定された「${s.manualColor}」系を基調とした統一感のある配色`;
+            } else {
+                if (prefix === 'site') {
+                    baseLine = `白背景ベース（テーマに応じた自動選定）`;
+                    textLine = `黒〜濃いグレー（背景との十分なコントラストと可読性を確保）`;
+                    toneBase = `資料のテーマ・内容のイメージに合わせて最適な配色を自動選定`;
+                } else if (prefix === 'image-desc') {
+                    baseLine = `お任せ（資料のテーマに合わせた最適な背景色）`;
+                    textLine = `背景との十分なコントラストと可読性を確保する文字色`;
+                    toneBase = `資料のテーマに合わせた清潔感のある見やすい配色`;
+                } else {
+                    baseLine = `資料のテーマや内容に応じて最適な配色を自動選択`;
+                    textLine = `背景との十分なコントラストと可読性を確保する文字色`;
+                    toneBase = `資料のテーマや内容に最も調和する洗練された配色`;
+                }
+            }
+
+            let accentLine = '';
+            let toneAccent = '';
+            if (s.effectiveAccent) {
+                const hexDetail = s.effectiveAccent.multiHex
+                    ? `${s.effectiveAccent.multiHex}`
+                    : `メイン：${s.effectiveAccent.mainHex} / UI・強調用：${s.effectiveAccent.darkHex}`;
+                const autoLabel = s.accentId === 'auto' ? '【自動推奨】' : '';
+                accentLine = `${autoLabel}${s.effectiveAccent.name}（${hexDetail}）`;
+                toneAccent = `アクセントは${s.effectiveAccent.role}として効果的に配置し、余白と視認性を最優先する。`;
+            } else if (prefix === 'image-desc') {
+                accentLine = `Googleカラー系（青 #4285F4 / 赤 #EA4335 / 黄 #FBBC05 / 緑 #34A853・デフォルト設定）`;
+                toneAccent = `アクセントはGoogleカラー系で視認性とメリハリを高め、余白と可読性を最優先する。`;
+            } else if (prefix === 'site') {
+                accentLine = s.manualColor
+                    ? `「${s.manualColor}」系をメインとした調和の取れた配色（自動調整）`
+                    : `資料のテーマ・内容のイメージに合わせて自動選定（例：環境・農業なら緑系、デジタル・経済なら青系、医療・福祉・教育なら暖色系）`;
+                toneAccent = `アクセントは情報の重要度に応じて控えめかつ効果的に配置し、余白と視認性を最優先する。`;
+            } else {
+                accentLine = s.manualColor
+                    ? `「${s.manualColor}」系に調和する視認性の高いアクセントカラー（自動調整）`
+                    : `テーマに合わせて自動で最適化（デフォルト設定）`;
+                toneAccent = `アクセントは重要ポイントの強調に効果的に配置し、余白と視認性を最優先する。`;
+            }
+
+            const toneLine = `${toneBase}。${toneAccent}`;
+
+            return `【配色・デザイン指定】\n- ベースカラー：${baseLine}\n- テキストカラー：${textLine}\n- アクセントカラー：${accentLine}\n- 配色バランス：${s.balance}\n- トーン＆マナー：${toneLine}`;
+        }
+
+        // スウォッチ見本バーとビルダー出力プレビューを更新
+        function renderColorBuilderMeta(prefix) {
+            const s = getResolvedColorSettings(prefix);
+            const swatchBar = document.getElementById(`${prefix}-color-swatch-bar`);
+            const outputEl = document.getElementById(`${prefix}-color-prompt-output`);
+
+            if (outputEl) {
+                outputEl.value = buildColorPromptText(prefix, 'ja');
+            }
+
+            if (!swatchBar) return;
+            swatchBar.innerHTML = '';
+
+            // ベースカラー見本
+            const baseBox = document.createElement('div');
+            baseBox.className = 'flex items-center gap-2';
+            if (s.baseObj) {
+                const chip = document.createElement('span');
+                chip.className = 'inline-flex items-center justify-center px-2 py-0.5 rounded border border-slate-300 font-bold text-[11px] shadow-xs';
+                chip.style.backgroundColor = s.baseObj.hex;
+                chip.style.color = s.baseObj.textHex;
+                chip.textContent = 'Aa サンプル';
+                const info = document.createElement('span');
+                info.className = 'text-slate-600';
+                info.textContent = `ベース: ${s.baseObj.hex} / 文字: ${s.baseObj.textHex}`;
+                baseBox.appendChild(chip);
+                baseBox.appendChild(info);
+            } else {
+                const info = document.createElement('span');
+                info.className = 'text-slate-500';
+                info.textContent = s.manualColor
+                    ? `ベース: 指定色「${s.manualColor}」に合わせる`
+                    : (prefix === 'site' ? 'ベース: 白背景ベース（既定）' : 'ベース: AI自動判別 / お任せ');
+                baseBox.appendChild(info);
+            }
+            swatchBar.appendChild(baseBox);
+
+            const sep = document.createElement('span');
+            sep.className = 'text-slate-300 hidden sm:inline';
+            sep.textContent = '|';
+            swatchBar.appendChild(sep);
+
+            // アクセントカラー見本
+            const accBox = document.createElement('div');
+            accBox.className = 'flex items-center gap-2';
+            if (s.effectiveAccent) {
+                const chip = document.createElement('span');
+                chip.className = 'inline-flex items-center justify-center px-2 py-0.5 rounded font-bold text-[11px] shadow-xs';
+                chip.style.backgroundColor = s.effectiveAccent.mainHex;
+                chip.style.color = s.effectiveAccent.btnTextHex || '#FFFFFF';
+                chip.textContent = '● 強調';
+                const info = document.createElement('span');
+                info.className = 'text-slate-600';
+                const hexSummary = s.effectiveAccent.multiHex
+                    ? s.effectiveAccent.multiHex
+                    : `${s.effectiveAccent.mainHex} / UI: ${s.effectiveAccent.darkHex}`;
+                info.textContent = `${s.accentId === 'auto' ? '推奨アクセント' : 'アクセント'}: ${s.effectiveAccent.name} (${hexSummary})`;
+                accBox.appendChild(chip);
+                accBox.appendChild(info);
+            } else {
+                const info = document.createElement('span');
+                info.className = 'text-slate-500';
+                info.textContent = prefix === 'image-desc'
+                    ? 'アクセント: Googleカラー系（デフォルト）'
+                    : 'アクセント: 自動（デフォルト）';
+                accBox.appendChild(info);
+            }
+            swatchBar.appendChild(accBox);
+        }
+
+        // カラー設定変更時の共通ハンドラ
+        function onColorBuilderChange(prefix) {
+            renderColorBuilderMeta(prefix);
+            colorModalManualEdited[prefix] = false;
+            if (prefix === 'slide') updateSlidePreview();
+            else if (prefix === 'comic') updateComicPreview();
+            else if (prefix === 'site') updateSitePreview();
+            else if (prefix === 'image-desc') updateImageDescPreview();
+        }
+
+        // カラー設定のリセット
+        function resetColorBuilder(prefix) {
+            const cfg = COLOR_BUILDER_MODAL_CONFIG[prefix];
+            const manualEl = document.getElementById(cfg.inputId);
+            const baseEl = document.getElementById(`${prefix}-base-select`);
+            const accentEl = document.getElementById(`${prefix}-accent-select`);
+            const balanceEl = document.getElementById(`${prefix}-balance-select`);
+
+            if (manualEl) manualEl.value = '';
+            if (baseEl) baseEl.value = '';
+            if (accentEl) accentEl.value = 'auto';
+            if (balanceEl) balanceEl.value = COLOR_BALANCE_OPTIONS[0];
+
+            onColorBuilderChange(prefix);
+            showToast("カラー設定を初期状態にリセットしました");
+        }
+
+        // 生成された配色プロンプト単体をコピー
+        function copyGeneratedColorPrompt(prefix, btnElement) {
+            const text = buildColorPromptText(prefix, 'ja');
+            copyTextToClipboardWithBtn(text, btnElement, "配色プロンプトをコピーしました");
+        }
+
+        // 生成された配色プロンプトを下のメインプロンプト欄へ貼り付け（手動編集内容は極力保護）
+        function pasteColorPromptToMain(prefix) {
+            const cfg = COLOR_BUILDER_MODAL_CONFIG[prefix];
+            const textarea = document.getElementById(cfg.textareaId);
+            if (!textarea) return;
+
+            const isComicEn = prefix === 'comic' && document.getElementById('comic-output-lang')?.value === 'en-visual';
+            const colorBlock = buildColorPromptText(prefix, isComicEn ? 'en' : 'ja');
+
+            if (!colorModalManualEdited[prefix]) {
+                // 手動編集されていなければ、現在のビルダー設定でメインプロンプト全体を再生成して反映
+                if (prefix === 'slide') updateSlidePreview();
+                else if (prefix === 'comic') updateComicPreview();
+                else if (prefix === 'site') updateSitePreview();
+                else if (prefix === 'image-desc') updateImageDescPreview();
+
+                // もしビルダー未選択等でブロック形式が本文に含まれていなければ明示的に末尾へ追記
+                if (!textarea.value.includes('【配色・デザイン指定】') && !textarea.value.includes('[Color & Design Specification]')) {
+                    textarea.value = textarea.value.trimEnd() + '\n\n' + colorBlock;
+                }
+            } else {
+                // 手動編集済みの場合は、既存の配色ブロックがあればそこだけを置換、なければ末尾へ貼り付け
+                const jaBlockRegex = /【配色・デザイン指定】[\s\S]*?(?=\n\n|\n(?=\d+\.\s)|$)/;
+                const enBlockRegex = /\[Color & Design Specification\][\s\S]*?(?=\n\n|$)/;
+                if (!isComicEn && jaBlockRegex.test(textarea.value)) {
+                    textarea.value = textarea.value.replace(jaBlockRegex, colorBlock);
+                } else if (isComicEn && enBlockRegex.test(textarea.value)) {
+                    textarea.value = textarea.value.replace(enBlockRegex, colorBlock);
+                } else {
+                    textarea.value = textarea.value.trimEnd() + '\n\n' + colorBlock;
+                }
+            }
+
+            showToast("配色プロンプトを下のプレビューへ貼り付けました");
+        }
+
         function openSlideModal() {
+            renderColorBuilderMeta('slide');
             // 初回または空欄時のみテンプレートを生成し、手動編集内容を保持する
             if (!document.getElementById('slide-prompt-text').value.trim()) {
                 updateSlidePreview();
@@ -2200,10 +2744,17 @@
         }
 
         function updateSlidePreview() {
-            const color = document.getElementById('slide-color').value.trim();
-            const colorRule = color
-                ? `ベースカラーは「${color}」系を採用し、視認性の高い配色にすること。`
-                : `ベースカラーは、読み込んだ資料のテーマや内容に応じて最適な配色を自動で選択すること。`;
+            const s = getResolvedColorSettings('slide');
+            renderColorBuilderMeta('slide');
+
+            let colorRule = '';
+            if (s.hasBuilderSelection) {
+                colorRule = `以下の配色・デザイン指定に従って視認性の高い配色にすること。\n${buildColorPromptText('slide', 'ja')}`;
+            } else if (s.manualColor) {
+                colorRule = `ベースカラーは「${s.manualColor}」系を採用し、配色バランスは「${s.balance}」として視認性の高い配色にすること。`;
+            } else {
+                colorRule = `ベースカラーは、読み込んだ資料のテーマや内容に応じて最適な配色を自動で選択し、配色バランスは「${s.balance}」として視認性の高い配色にすること。`;
+            }
 
             const promptText = `提供された資料の内容をもとに、プレゼンテーション用のスライド（PowerPoint形式 / PPTXファイル）を作成してください。
 
@@ -2257,9 +2808,9 @@
             const format = document.getElementById('comic-format').value;
             const artStyle = document.getElementById('comic-art-style').value;
             const outputLang = document.getElementById('comic-output-lang').value;
-            const baseColor = document.getElementById('comic-color').value.trim();
-
-            // 選択中のデフォルト各プロンプトを取得
+            const comicColorSettings = getResolvedColorSettings('comic');
+            const baseColor = comicColorSettings.manualColor;
+            renderColorBuilderMeta('comic');
             const selectedAudio = promptData.find(p => p.id === defaultSelected.audio) || promptData.find(p => p.type === 'audio');
             const selectedImage = promptData.find(p => p.id === defaultSelected.image) || promptData.find(p => p.type === 'image');
             const selectedScript = promptData.find(p => p.id === defaultSelected.script) || promptData.find(p => p.type === 'script');
@@ -2489,31 +3040,37 @@
 
             if (outputLang === 'ja-full') {
                 const lines = [];
+                let secNum = 1;
                 lines.push('提供されたすべてのソース資料の内容を網羅的に整理し、重要なポイントがひと目で理解できる「解説コミック（漫画）」を作成してください。');
                 lines.push('');
                 lines.push('【作業の進め方】');
                 lines.push('・まずコマ割り・セリフ・図解を含むネーム（ストーリー構成）を組み立てたうえで、そのまま続けてコミック画像の生成まで一貫して実行してください。');
                 lines.push('');
-                lines.push('【1. コミック形式・レイアウト】');
+                lines.push(`【${secNum++}. コミック形式・レイアウト】`);
                 lines.push(`・形式: ${formatMap[format].ja}`);
                 lines.push('・文字・吹き出し: 日本語が文字化けしない視認性の高いゴシック体・漫画用フォントを使用し、セリフは短く簡潔にまとめること。');
                 lines.push('・視覚化: 重要な数値・仕組み・比較ポイントについては、コマ内に見やすいミニグラフ・図解・アイコンを適切に組み込むこと。');
                 lines.push('・クレジット表記: 1コマ目またはページ右上に「一般社団法人日本みらい研」のテキストロゴを崩れなく配置すること。また、読み込んだ資料に「一般社団法人日本みらい研」の記載がある場合は、最終コマの結びまたは欄外に「※本解説は一般社団法人日本みらい研の分析に基づいています」と自然に記載すること。');
-                lines.push(`・配色: ${baseColor ? `ベースカラーは「${baseColor}」系を基調とし、文字と吹き出しの可読性を高く保つこと。` : '読み込んだ資料のテーマや雰囲気に最適な配色を自動で選択し、視認性を高く保つこと。'}`);
+                if (comicColorSettings.hasBuilderSelection) {
+                    lines.push('・配色: 以下の配色・デザイン指定に従い、文字と吹き出しの可読性を高く保つこと。');
+                    lines.push(buildColorPromptText('comic', 'ja'));
+                } else {
+                    lines.push(`・配色: ${baseColor ? `ベースカラーは「${baseColor}」系を基調とし、配色バランスは「${comicColorSettings.balance}」として文字と吹き出しの可読性を高く保つこと。` : `読み込んだ資料のテーマや雰囲気に最適な配色を自動で選択し、配色バランスは「${comicColorSettings.balance}」として視認性を高く保つこと。`}`);
+                }
 
                 if (syncChar) {
-                    const consistencyRule = currentCharVariation === 'fixed'
-                        ? 'シリーズ固定キャラクターとして、全コマ・全ページおよび別回を通して同一の顔立ち・髪型・服装（色・形・細部まで一切変更しない）を厳密に維持すること。'
-                        : '今回のコミックの最初から最後のコマまで、登場人物の顔立ち・髪型・服装（色・形・細部まで一切変更しない）を完全に統一し、コマ間で別人や別衣装にならないようにすること。';
+                    const jaConsistency = currentCharVariation === 'fixed'
+                        ? 'シリーズ固定キャラクターとして、最初のコマから最後のコマまで（および別エピソードでも）2名の顔立ち・髪型・服装の色や細部を完全に同一に保つこと。'
+                        : '今回のコミックの最初から最後まで、2名の顔立ち・髪型・服装の色やデザインを一切変えず完全に統一して描くこと。';
                     lines.push('');
-                    lines.push('【2. 登場人物・服装・一貫性ルール】');
-                    lines.push(`・キャラクター設定: ${prof.ja}`);
+                    lines.push(`【${secNum++}. 登場人物・服装・一貫性】`);
+                    lines.push(`・登場人物: ${prof.ja}`);
                     lines.push(`・服装（${seasonLabelsJa[resolvedSeason]} × ${styleLabelsJa[styleKey]}）: ${clothDescJa}`);
-                    lines.push(`・一貫性: ${consistencyRule}`);
+                    lines.push(`・ビジュアル統一: ${jaConsistency}`);
                 }
 
                 lines.push('');
-                lines.push('【3. ストーリー・セリフの基本ルール】');
+                lines.push(`【${secNum++}. ストーリー・セリフの基本ルール】`);
                 if (syncAudio) {
                     if (selectedAudio) {
                         lines.push(`・解説トーン基準（音声概要）: 「${selectedAudio.title}」 — ${selectedAudio.desc}`);
@@ -2526,7 +3083,7 @@
                 lines.push('・冒頭ルールの厳守: 1コマ目での自己紹介（「私は〇〇です」「進行役の〇〇です」等）や、相手の名前・役職呼び（「〇〇さん」「専門家さん」「キャスター」「進行役」等）は一切入れず、いきなり本題のトピックや核心の問いかけから自然に物語をスタートさせること。');
 
                 lines.push('');
-                lines.push('【4. 画風・ビジュアル演出】');
+                lines.push(`【${secNum++}. 画風・ビジュアル演出】`);
                 lines.push(`・描画タッチ: ${artMap[artStyle].ja}`);
                 if (syncImage && selectedImage) {
                     lines.push(`・背景・演出リファレンス（選択中の動画画像スタイル「${selectedImage.title}」より）:`);
@@ -2535,7 +3092,7 @@
 
                 if (syncExt && (trimmedSuffix || hasRefImage)) {
                     lines.push('');
-                    lines.push('【5. 拡張設定・追加指定】');
+                    lines.push(`【${secNum++}. 拡張設定・追加指定】`);
                     if (hasRefImage) {
                         lines.push('・ベース画像参照: 別途添付するベース画像の人物の顔立ち・雰囲気を忠実にコミックキャラクターへ反映すること。');
                     }
@@ -2551,8 +3108,10 @@
                 enParts.push(`Create ${formatMap[format].en} explaining the key points and data from the provided policy documents.`);
                 enParts.push(`Art style: ${artMap[artStyle].en}`);
 
-                if (baseColor) {
-                    enParts.push(`Color palette: Based on "${baseColor}" tones with high contrast and clear legibility for speech bubbles.`);
+                if (comicColorSettings.hasBuilderSelection) {
+                    enParts.push(buildColorPromptText('comic', 'en'));
+                } else if (baseColor) {
+                    enParts.push(`Color palette: Based on "${baseColor}" tones (${comicColorSettings.balance}) with high contrast and clear legibility for speech bubbles.`);
                 }
 
                 if (syncChar) {
@@ -2604,6 +3163,7 @@
 
         // --- サイト構築機能 ---
         function openSiteModal() {
+            renderColorBuilderMeta('site');
             // 初回または空欄時のみテンプレートを生成し、手動編集内容を保持する
             if (!document.getElementById('site-prompt-text').value.trim()) {
                 updateSitePreview();
@@ -2617,10 +3177,18 @@
         }
 
         function updateSitePreview() {
-            const color = document.getElementById('site-color').value.trim();
-            const colorToneRule = color
-                ? `アクセントカラーや全体のトーンは、「${color}」系をメインの色調として採用し、全体を通して統一感のある配色にする。`
-                : `アクセントカラーや全体のトーンは、資料のテーマ・内容のイメージに合わせて最適な配色を自動で選定する（例：環境・農業なら落ち着いた緑系、デジタル・経済なら青系、医療・福祉・教育なら温かみのある色合いなど）。`;
+            const s = getResolvedColorSettings('site');
+            renderColorBuilderMeta('site');
+
+            let colorSectionLines = '';
+            if (s.hasBuilderSelection) {
+                colorSectionLines = `・${buildColorPromptText('site', 'ja').replace(/\n/g, '\n  ')}`;
+            } else {
+                const colorToneRule = s.manualColor
+                    ? `アクセントカラーや全体のトーンは、「${s.manualColor}」系をメインの色調として採用し、全体を通して統一感のある配色にする。`
+                    : `アクセントカラーや全体のトーンは、資料のテーマ・内容のイメージに合わせて最適な配色を自動で選定する（例：環境・農業なら落ち着いた緑系、デジタル・経済なら青系、医療・福祉・教育なら温かみのある色合いなど）。`;
+                colorSectionLines = `・視認性を保つため、白背景ベース・文字は黒〜濃いグレーを基本とする。\n・${colorToneRule}\n・配色バランスは「${s.balance}」とする。`;
+            }
 
             const promptText = `サイト構築プロンプト
 
@@ -2634,8 +3202,7 @@
 ・各セクションの末尾、またはフッターに出典元（資料名・省庁名・日付等）を明記する。
 
 【色調・デザイン】
-・視認性を保つため、白背景ベース・文字は黒〜濃いグレーを基本とする。
-・${colorToneRule}
+${colorSectionLines}
 ・ゴシック体で見やすく、装飾を抑えた信頼感のある公的資料風のデザインにする。
 ・PC・タブレット・スマホのいずれでも読みやすいレイアウトにする。
 
@@ -2653,6 +3220,7 @@
 
         // --- 解説画像作成機能 ---
         function openImageDescModal() {
+            renderColorBuilderMeta('image-desc');
             if (!document.getElementById('image-desc-preview').value.trim()) {
                 updateImageDescPreview();
             }
@@ -2665,53 +3233,57 @@
         }
 
         function updateImageDescPreview() {
-            const color = document.getElementById('image-desc-color').value.trim();
-            const colorStr = color ? `背景色は「${color}」系` : '背景色はお任せ';
+            const s = getResolvedColorSettings('image-desc');
+            renderColorBuilderMeta('image-desc');
             const textArea = document.getElementById('image-desc-preview');
-            textArea.value = `${colorStr}、アクセントカラーにGoogleカラー系を使い、フォントはゴシック、文体は断定調、右上に一般社団法人日本みらい研のテキストロゴを配置する。`;
+
+            if (s.hasBuilderSelection) {
+                textArea.value = `フォントはゴシック、文体は断定調、右上に一般社団法人日本みらい研のテキストロゴを配置する。\n\n${buildColorPromptText('image-desc', 'ja')}`;
+            } else {
+                const colorStr = s.manualColor ? `背景色は「${s.manualColor}」系` : '背景色はお任せ';
+                textArea.value = `${colorStr}、アクセントカラーにGoogleカラー系を使い、配色バランスは「${s.balance}」とし、フォントはゴシック、文体は断定調、右上に一般社団法人日本みらい研のテキストロゴを配置する。`;
+            }
         }
 
         function copyImageDescPrompt(btnElement) {
             const text = document.getElementById('image-desc-preview').value;
-            copyTextToClipboardWithBtn(text, btnElement, "解説画像作成用プロンプトをコピーしました");
+            copyTextToClipboardWithBtn(text, btnElement, "解説画像用プロンプトをコピーしました");
         }
 
-        // --- 共通コピーヘルパー ---
-        function copyTextToClipboardWithBtn(text, btnElement, successMsg) {
+        // モーダル内のコピーボタン用共通処理（連続クリック時でも元の表示へ確実に復元）
+        function copyTextToClipboardWithBtn(text, btnElement, successMsg = "クリップボードにコピーしました") {
             safeCopyToClipboard(text).then(() => {
-                // 連続クリック対策
-                if (!btnElement.dataset.originalHtml) {
-                    btnElement.dataset.originalHtml = btnElement.innerHTML;
-                }
-                
-                btnElement.innerHTML = `<svg class="w-4 h-4 mr-1.5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> コピーしました！`;
-                showToast(successMsg);
-                
-                if (btnElement.dataset.timeoutId) {
-                    clearTimeout(parseInt(btnElement.dataset.timeoutId));
-                }
+                if (btnElement) {
+                    if (!btnElement.dataset.originalHtml) {
+                        btnElement.dataset.originalHtml = btnElement.innerHTML;
+                    }
+                    btnElement.innerHTML = `<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>コピーしました`;
 
-                const timeoutId = setTimeout(() => { 
-                    btnElement.innerHTML = btnElement.dataset.originalHtml; 
-                    delete btnElement.dataset.originalHtml;
-                    delete btnElement.dataset.timeoutId;
-                }, 2000);
-                
-                btnElement.dataset.timeoutId = timeoutId;
+                    if (btnElement.dataset.timeoutId) {
+                        clearTimeout(parseInt(btnElement.dataset.timeoutId, 10));
+                    }
+                    const timeoutId = setTimeout(() => {
+                        btnElement.innerHTML = btnElement.dataset.originalHtml;
+                        delete btnElement.dataset.originalHtml;
+                        delete btnElement.dataset.timeoutId;
+                    }, 2000);
+                    btnElement.dataset.timeoutId = timeoutId;
+                }
+                showToast(successMsg);
             }).catch(err => {
                 console.error('コピーに失敗しました', err);
                 showToast("コピーに失敗しました");
             });
         }
-        
+
         function setAccessDate() {
-            const dateElement = document.getElementById('access-date');
-            if (dateElement) {
+            const accessDateEl = document.getElementById('access-date');
+            if (accessDateEl) {
                 const now = new Date();
                 const year = now.getFullYear();
-                const month = String(now.getMonth() + 1).padStart(2, '0');
-                const day = String(now.getDate()).padStart(2, '0');
-                dateElement.textContent = `アクセス日: ${year}年${month}月${day}日`;
+                const month = now.getMonth() + 1;
+                const day = now.getDate();
+                accessDateEl.textContent = `アクセス日: ${year}年${month}月${day}日`;
             }
         }
 
@@ -2733,6 +3305,7 @@
 
         window.addEventListener('DOMContentLoaded', () => {
             init();
+            initColorBuilders();
             setAccessDate();
             setMeetingTitle();
 
