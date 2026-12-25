@@ -15,6 +15,10 @@
 .frame{display:block;width:100%;height:100%;flex:1;border:0;background:#fff;min-height:0}.empty{padding:22px;line-height:1.8;color:#536c7e}.error{color:#a1272b}
 .mobile-select{display:none}
 @media(max-width:750px){header{padding:12px 16px}.layout{display:flex;flex-direction:column;height:auto;min-height:0}.sidebar{border-right:0;border-bottom:1px solid #dce6ed}.sidebar-top{padding:12px 16px}.sidebar h2{font-size:15px}.items{max-height:220px;overflow:auto}.item{padding:11px 16px}.item.active{padding-left:12px}.item-summary{display:none}.detail-head{padding:12px 15px;flex-wrap:wrap}.detail{min-height:75vh}.frame{height:75vh;min-height:570px;flex:auto}.detail-link{font-size:12px}}
+/* Recent dates: today bold red, yesterday red, two days ago muted red. */
+[data-date-age="0"]{color:#b42330;font-weight:700}
+[data-date-age="1"]{color:#b42330;font-weight:400}
+[data-date-age="2"]{color:#b95862;font-weight:400}
 </style></head><body>
 <header><p>一般社団法人日本みらい研｜政策リサーチ</p><h1>政策ビジュアル解説</h1><p>左の一覧からデータを選択すると、右側に本文を表示します。</p></header>
 <main class="layout">
@@ -27,6 +31,25 @@ const API='https://html-viewer-703b6.web.app/api/interactive';
 const $=id=>document.getElementById(id);
 const validId=id=>typeof id==='string'&&/^[a-z0-9-]{1,80}$/.test(id);
 let all=[],selected='',requestNo=0;
+// Date-only labels are compared with the current calendar day in Japan.
+const DAY_MS=86400000;
+function dateDay(value){
+ const m=/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})$/.exec(value||'');
+ if(!m)return NaN;
+ const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]),ms=Date.UTC(y,mo-1,d),check=new Date(ms);
+ return check.getUTCFullYear()===y&&check.getUTCMonth()===mo-1&&check.getUTCDate()===d?ms/DAY_MS:NaN;
+}
+function colorDate(el,now=Date.now()){
+ const today=Math.floor((now+9*3600000)/DAY_MS);
+ const age=today-dateDay(el.getAttribute('data-display-date'));
+ if(age>=0&&age<=2)el.setAttribute('data-date-age',String(age));else el.removeAttribute('data-date-age');
+}
+function setDisplayDate(el,date,label=date){
+ el.textContent=label;el.setAttribute('data-display-date',date||'');colorDate(el);
+}
+function refreshDateColors(){
+ for(const el of document.querySelectorAll('[data-display-date]'))colorDate(el);
+}
 
 // Prefer the editor's publication date. Otherwise use the last update date in Japan.
 function timestamp(value){
@@ -98,12 +121,12 @@ async function select(id,changeHistory=true){
  if(!validId(id))return;
  selected=id;if(changeHistory)updateUrl(id);draw();
  const seq=++requestNo;
- $('detailTitle').textContent='読み込み中…';$('detailMeta').textContent='';
+ $('detailTitle').textContent='読み込み中…';setDisplayDate($('detailMeta'),'');
  $('detailLink').hidden=true;$('relatedLink').hidden=true;$('relatedLink').removeAttribute('href');$('frame').hidden=true;$('frame').removeAttribute('srcdoc');
  $('empty').hidden=false;message($('empty'),'記事を読み込んでいます…');
  try{
   const data=await load('/page/'+encodeURIComponent(id));if(seq!==requestNo)return;
-  $('detailTitle').textContent=data.item?.title||'政策ビジュアル解説';$('detailMeta').textContent=publicationDate({...all.find(item=>item.id===id),...data.item});
+  $('detailTitle').textContent=data.item?.title||'政策ビジュアル解説';setDisplayDate($('detailMeta'),publicationDate({...all.find(item=>item.id===id),...data.item}));
   $('detailLink').href='?standalone='+encodeURIComponent(id);$('detailLink').hidden=false;
   const related=safeRelatedUrl(data.item?.related_url??all.find(item=>item.id===id)?.related_url);
   if(related){$('relatedLink').href=related;$('relatedLink').hidden=false;}
@@ -118,12 +141,14 @@ function draw(){
   if(q&&!((item.title||'')+' '+(item.summary||'')).toLowerCase().includes(q))continue;n++;
   const btn=document.createElement('button');btn.type='button';btn.className='item'+(item.id===selected?' active':'');btn.setAttribute('aria-current',item.id===selected?'true':'false');
   const title=document.createElement('span');title.className='item-title';title.textContent=item.title||'無題';
-  const date=document.createElement('span');date.className='muted';date.textContent=publicationDate(item);
+  const date=document.createElement('span');date.className='muted';setDisplayDate(date,publicationDate(item));
   btn.append(title,date);btn.addEventListener('click',()=>select(item.id));list.append(btn);
  }
  if(!n)message(list,q?'該当する記事はありません。':'登録された記事はありません。');
 }
 $('search').addEventListener('input',draw);
+setInterval(refreshDateColors,30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDateColors()});
 function selectFromUrl(){
  const id=new URLSearchParams(location.search).get('id');
  const item=all.find(x=>x.id===id)||all[0];
