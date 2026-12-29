@@ -163,7 +163,7 @@
             <div class="flex justify-between items-center mb-2">
                 <h3 class="font-bold text-sm text-slate-800 flex items-center">
                     <svg class="w-4 h-4 mr-1 text-yellow-500" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>
-                    お気に入りセット（最大5つ）
+                    お気に入りセット（最大30件）
                 </h3>
                 <button onclick="openSaveSetModal()" id="btn-save-set" class="text-xs text-blue-600 hover:text-blue-800 font-medium px-2 py-1 rounded hover:bg-blue-50 transition-colors focus:outline-none">
                     + 現在の選択を保存
@@ -197,6 +197,30 @@
                 <!-- JSで動的に生成 -->
             </div>
         </div>
+
+<section class="mb-6 bg-white p-4 rounded-xl border border-slate-200 shadow-sm" id="v2-panel">
+  <div id="v2-preview-notice" hidden class="mb-3 text-xs bg-amber-50 border border-amber-200 rounded-lg p-3 text-amber-900">検証版：このページの変更は本番の保存設定に反映されません。</div>
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+    <h2 class="font-bold text-slate-800">制作設定・プロンプト管理</h2>
+    <div class="flex flex-wrap gap-2">
+      <button type="button" class="bg-blue-700 text-white rounded-lg px-3 py-2 text-xs font-bold" onclick="v2OpenMaker()">制作プロンプト</button>
+      <button type="button" class="border border-blue-300 text-blue-700 rounded-lg px-3 py-2 text-xs font-bold" onclick="v2OpenEditor()">＋ 独自プロンプト</button>
+      <button type="button" class="border border-slate-300 rounded-lg px-3 py-2 text-xs" onclick="v2Export()">設定バックアップ</button>
+      <label class="border border-slate-300 rounded-lg px-3 py-2 text-xs cursor-pointer">設定復元<input type="file" accept=".json,application/json" class="hidden" onchange="v2Import(this)"></label>
+    </div>
+  </div>
+  <details id="v2-settings-details">
+    <summary class="cursor-pointer font-medium text-sm text-slate-700">用途・分析視点・対象・尺の設定（任意） <span id="v2-settings-status" class="text-xs text-blue-700"></span></summary>
+    <div id="v2-settings" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3"></div>
+    <p class="text-xs text-slate-500 mt-3">「従来どおり」の設定では既存出力を変更しません。追加指示は音声・台本、スライド・コミック・サイト・解説画像に反映します。制作プロンプトで各媒体向けの詳細指示を作れます。</p>
+    <button type="button" class="text-xs text-blue-700 mt-2 underline" onclick="v2ResetSettings()">制作設定を初期化</button>
+  </details>
+  <div class="flex flex-wrap items-center gap-2 mt-4 border-t border-slate-100 pt-3">
+    <input id="v2-search" type="search" placeholder="タイトル・説明・本文を検索" class="flex-grow min-w-0 border border-slate-300 rounded-lg px-3 py-2 text-sm" oninput="renderContent()">
+    <select id="v2-filter" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" onchange="renderContent()"><option value="all">すべて</option><option value="original">従来のプロンプト</option><option value="new">追加の公式プロンプト</option><option value="custom">独自プロンプト</option></select>
+    <span id="v2-count" class="text-xs text-slate-500"></span>
+  </div>
+</section>
 
         <!-- タブナビゲーション -->
         <div class="border-b border-slate-200 mb-6 flex overflow-x-auto" id="tabs">
@@ -499,6 +523,14 @@
         </div>
     </div>
 
+<div id="v2-modal" class="fixed inset-0 bg-slate-900 bg-opacity-50 flex items-center justify-center z-50 hidden opacity-0 transition-opacity duration-300 overflow-y-auto py-4">
+  <div id="v2-modal-content" class="bg-white rounded-xl max-w-4xl w-full mx-4 max-h-[92vh] flex flex-col shadow-xl transform scale-95 transition-transform duration-300" role="dialog" aria-modal="true" aria-labelledby="v2-dialog-title">
+    <header class="p-4 flex justify-between items-center border-b"><h3 id="v2-dialog-title" class="font-bold text-lg"></h3><button class="text-slate-600 text-sm px-3 py-2" onclick="v2Close()">閉じる ×</button></header>
+    <div id="v2-dialog-body" class="p-4 overflow-y-auto min-h-0 flex-1 space-y-3"></div>
+    <footer id="v2-dialog-footer" class="border-t p-4 flex justify-end flex-wrap gap-2"></footer>
+  </div>
+</div>
+
     <!-- トースト通知 -->
     <div id="toast" class="fixed bottom-5 right-5 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-800 text-white px-6 py-3 rounded-lg shadow-lg flex items-center z-50 pointer-events-none">
         <svg class="w-5 h-5 mr-2 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
@@ -512,7 +544,7 @@
                 <svg class="w-5 h-5 mr-2 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
                 設定のリセット
             </h3>
-            <p class="text-sm text-slate-600 mb-6 mt-2">デフォルト選択状況、人物設定、および保存した「お気に入りセット」をすべて初期状態に戻しますか？</p>
+            <p class="text-sm text-slate-600 mb-6 mt-2">現在の選択・人物・拡張設定を初期状態に戻しますか？ お気に入りセットや追加プロンプトは残します。</p>
             <div class="flex justify-end space-x-3">
                 <button id="confirm-cancel" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors focus:outline-none">キャンセル</button>
                 <button id="confirm-ok" class="px-4 py-2 text-sm font-medium text-white bg-red-500 hover:bg-red-600 rounded-lg transition-colors focus:outline-none">リセットする</button>
@@ -576,7 +608,7 @@
                     <p class="mb-2">現在選択している「人物パターン」や「拡張設定の内容」、そして各タブで「デフォルト」に設定しているプロンプトの組み合わせを保存できます。</p>
                     <ul class="list-disc pl-5 space-y-1">
                         <li>保存したセットをクリックするだけで、一瞬で過去の設定状態を復元できます。</li>
-                        <li>最大5つまで保存可能です。</li>
+                        <li>最大30件まで保存可能です。</li>
                     </ul>
                 </section>
 
@@ -1047,6 +1079,8 @@
         let currentCharStyle = 'formal';
         let currentCustomSuffix = '';
         
+        const V2_PREVIEW = location.pathname.split('/').includes('prompt-preview');
+        const V2_NS = V2_PREVIEW ? 'rifjPromptPreview:' : '';
         const STORAGE_KEY = 'promptManagerDefaultsV2';
         const PROFILE_STORAGE_KEY = 'promptManagerProfileV2';
         const VARIATION_STORAGE_KEY = 'promptManagerVariationV1';
@@ -1063,7 +1097,7 @@
         // ストレージ制限環境（iframeやプライベートブラウジング等）でも安全に動作するラッパー
         function safeStorageGet(key) {
             try {
-                return localStorage.getItem(key);
+                return localStorage.getItem(V2_NS + key);
             } catch (err) {
                 console.warn('localStorageの読み込みに失敗しました:', key, err);
                 return null;
@@ -1072,7 +1106,7 @@
 
         function safeStorageSet(key, value) {
             try {
-                localStorage.setItem(key, value);
+                localStorage.setItem(V2_NS + key, value);
                 return true;
             } catch (err) {
                 console.warn('localStorageの保存に失敗しました:', key, err);
@@ -1082,7 +1116,7 @@
 
         function safeStorageRemove(key) {
             try {
-                localStorage.removeItem(key);
+                localStorage.removeItem(V2_NS + key);
             } catch (err) {
                 console.warn('localStorageの削除に失敗しました:', key, err);
             }
@@ -1144,7 +1178,7 @@
 
         function init() {
             promptData.forEach((item, index) => {
-                item.id = 'prompt-' + index;
+                item.id = item.id || ('prompt-' + index);
                 if (item.categoryIds.includes('cat-audio')) item.type = 'audio';
                 else if (item.categoryIds.includes('cat-script')) item.type = 'script';
                 else item.type = 'image';
@@ -1711,7 +1745,6 @@
             safeStorageRemove(VARIATION_STORAGE_KEY);
             safeStorageRemove(SEASON_STORAGE_KEY);
             safeStorageRemove(STYLE_STORAGE_KEY);
-            safeStorageRemove(CUSTOM_SETS_STORAGE_KEY);
             safeStorageRemove(SUFFIX_STORAGE_KEY);
             safeStorageRemove(REF_IMAGE_STORAGE_KEY);
             safeStorageRemove(ACTIVE_SET_STORAGE_KEY);
@@ -1734,7 +1767,6 @@
 
             resetExtensionSettings(true);
 
-            customSets = [];
             activeCustomSetId = null;
             renderCustomSets();
 
@@ -1770,10 +1802,10 @@
             const contentContainer = document.getElementById('content');
             contentContainer.innerHTML = '';
             
-            const filteredData = currentCategoryId === "all" 
-                ? promptData 
-                : promptData.filter(item => item.categoryIds.includes(currentCategoryId));
+            const filteredData = promptData.filter(item =>
+                (currentCategoryId === "all" || item.categoryIds.includes(currentCategoryId)) && v2Matches(item));
 
+            v2Count(filteredData.length);
             filteredData.forEach(item => {
                 const card = document.createElement('div');
                 card.className = "bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col h-full";
@@ -1801,11 +1833,15 @@
                         ${typeBadgeHTML}
                         ${tagsHTML}
                     </div>
-                    <h3 class="font-bold text-slate-800 text-lg leading-tight mb-1">${item.title}</h3>
+                    <h3 class="font-bold text-slate-800 text-lg leading-tight mb-1"></h3>
                 `;
                 
+                header.querySelector('h3').textContent = item.title;
                 if(item.desc) {
-                    header.innerHTML += `<p class="text-xs text-slate-500">${item.desc}</p>`;
+                    const desc = document.createElement('p');
+                    desc.className = 'text-xs text-slate-500';
+                    desc.textContent = item.desc;
+                    header.appendChild(desc);
                 }
                 card.appendChild(header);
 
@@ -1850,6 +1886,7 @@
                     setDefaultBtn.onclick = () => setDefault(item.type, item.id);
                 }
                 
+                v2AddCardActions(footer, item);
                 footer.appendChild(setDefaultBtn);
                 card.appendChild(footer);
 
@@ -1938,10 +1975,10 @@
             const saveBtn = document.getElementById('btn-save-set');
             container.innerHTML = '';
             
-            if (customSets.length >= 5) {
+            if (customSets.length >= 30) {
                 saveBtn.disabled = true;
                 saveBtn.classList.add('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
-                saveBtn.innerText = '登録上限(5/5)';
+                saveBtn.innerText = '登録上限(30/30)';
             } else {
                 saveBtn.disabled = false;
                 saveBtn.classList.remove('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
@@ -2008,8 +2045,8 @@
                 showToast("タイトルを入力してください");
                 return;
             }
-            if (customSets.length >= 5) {
-                showToast("登録できるのは最大5つまでです");
+            if (customSets.length >= 30) {
+                showToast("登録できるのは最大30件までです");
                 closeSaveSetModal();
                 return;
             }
@@ -3424,6 +3461,7 @@ ${colorSectionLines}
         }
 
         window.addEventListener('DOMContentLoaded', () => {
+            v2Init();
             init();
             initColorBuilders();
             setAccessDate();
@@ -3448,6 +3486,209 @@ ${colorSectionLines}
                 }
             });
         });
+    </script>
+    <script>
+/* RIFJ prompt manager v2 — additive extension. Built-in legacy templates are preserved. */
+const V2_SETTINGS_KEY='promptManagerProductionV2', V2_CUSTOM_KEY='promptManagerOwnPromptsV2';
+const V2_LEGACY_COUNT=promptData.length;
+const V2_KEYS=[STORAGE_KEY,PROFILE_STORAGE_KEY,VARIATION_STORAGE_KEY,SEASON_STORAGE_KEY,STYLE_STORAGE_KEY,CUSTOM_SETS_STORAGE_KEY,SUFFIX_STORAGE_KEY,REF_IMAGE_STORAGE_KEY,ACTIVE_SET_STORAGE_KEY,V2_SETTINGS_KEY,V2_CUSTOM_KEY];
+const V2_FIELDS={
+ purpose:['素材・目的','従来どおり','政府会議','調査・政策レポート','コラム','サービス紹介・営業'],
+ analysis:['分析視点','従来どおり','政府会議・標準分析','企業・産業への影響','法制度・規制改正','予算・補助金','政策・産業戦略','調査報告・統計','政治・外交・安全保障','政策の進捗・変更点','入門・一般向け'],
+ audience:['対象読者','従来どおり','企業の政策・渉外担当者','経営層・意思決定者','専門家・実務者','一般視聴者'],
+ detail:['情報量','従来どおり','簡潔','標準','詳細'],
+ duration:['音声・動画の尺','従来どおり','2〜3分','5〜8分','約10分'],
+ visibility:['公開範囲','従来どおり','一般公開','政策リサーチ会員向け'],
+ language:['出力言語','従来どおり','日本語','英語']
+};
+const V2_ANALYSIS={
+ '政府会議・標準分析':'会議の目的、主要論点、結論または未決事項、今後の日程を整理する。',
+ '企業・産業への影響':'対象業界、対象企業、制度対応、事業機会・リスク、実務上の確認事項を整理する。資料上の事実と分析上の示唆を分ける。',
+ '法制度・規制改正':'現行制度と提案・改正内容、対象、施行・適用時期、経過措置を区別する。条文案と成立済み法令を混同しない。',
+ '予算・補助金':'金額、年度、単位、対象、募集条件・期限を確認し、要求額・予算案・成立予算・実績を明確に区別する。',
+ '政策・産業戦略':'背景、目標、重点施策、実施主体、工程、産業別の影響を整理する。',
+ '調査報告・統計':'数値の基準時点、母数、単位、比較条件、調査方法、不確実性を明示する。',
+ '政治・外交・安全保障':'当事者の公式発言、確認された事実、政策判断、未確定事項を区別する。',
+ '政策の進捗・変更点':'前回資料と今回資料がそろう場合だけ差分を特定する。以前の資料がない場合は変更を断定せず、今回確認できる状況を示す。',
+ '入門・一般向け':'専門用語を平易に説明し、資料の具体例で理解を助ける。'
+};
+let v2Settings={},v2Own=[],v2MakerDraft='',v2MakerDirty=false;
+const v2El=id=>document.getElementById(id);
+const v2Json=(key,fallback)=>{try{return JSON.parse(safeStorageGet(key)||'null')??fallback}catch{return fallback}};
+const v2ValidSettings=x=>Object.fromEntries(Object.entries(V2_FIELDS).map(([k,a])=>[k,a.slice(1).includes(x?.[k])?x[k]:a[1]]));
+const v2Category={audio:'cat-audio',image:'cat-img-basic',script:'cat-script'};
+const v2UUID=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+const V2_NEW=[
+ ['audio-executive','audio','経営層向け・2〜3分ブリーフ','決定事項・事業影響・次の時期を短時間で把握する。','2〜3分','最重要の結論、企業への影響、次に確認すべき事項の順で簡潔に解説する。'],
+ ['audio-practical','audio','政策実務・5〜8分解説','企業の政策担当者向け。','5〜8分','政策の背景、議論の核心、対象業界、実務上の留意点を解説する。'],
+ ['audio-debate','audio','論点深掘り・約10分','論点や異なる意見を整理する。','約10分','賛否や異なる見解を発言主体とともに整理し、未決事項を明示する。'],
+ ['script-business','script','企業・産業影響解説','企業の意思決定に役立つ台本。','約5分','進行役は企業の実務目線で問いかけ、専門家は対象業界、機会、制度対応、次の確認事項を整理する。'],
+ ['script-diff','script','政策変更点・進捗比較','前回資料との比較に適する。','約5分','前回と今回の資料で確認できる差分を説明する。比較資料がない場合は新旧の差分を断定しない。'],
+ ['script-data','script','数値・データ中心の解説','予算や統計の伝達に適する。','約5分','主要数値を単位、対象時点、分母、比較条件とともに提示し、資料にない数値や図表は作成しない。'],
+ ['script-major','script','重要政策・詳細解説','背景と複数の論点を掘り下げる。','約10分','政策の背景、重要施策、議論の争点、実施主体、工程を段階的に解説する。']
+];
+function v2LoadOwn(x){
+ if(!Array.isArray(x))return [];
+ const seen=new Set();
+ return x.filter(p=>p&&typeof p.id==='string'&&/^custom-[a-zA-Z0-9-]+$/.test(p.id)&&!seen.has(p.id)&&seen.add(p.id)&&v2Category[p.type]&&typeof p.title==='string'&&p.title.trim()&&typeof p.content==='string'&&p.content.trim()).map(p=>({id:p.id,type:p.type,title:p.title.slice(0,200),desc:typeof p.desc==='string'?p.desc.slice(0,500):'',content:p.content,categoryIds:[v2Category[p.type]],history:Array.isArray(p.history)?p.history.filter(h=>h&&typeof h.title==='string'&&typeof h.content==='string'&&typeof h.desc==='string').slice(0,10):[]}));
+}
+function v2Init(){
+ if(V2_PREVIEW){
+  v2El('v2-preview-notice').hidden=false;
+  if(!safeStorageGet('v2Initialized')){
+   try{for(const k of V2_KEYS){const val=localStorage.getItem(k);if(val!==null&&safeStorageGet(k)===null)safeStorageSet(k,val)}safeStorageSet('v2Initialized','1')}catch{}
+  }
+ }
+ for(const [id,type,title,desc,duration,extra] of V2_NEW){
+  const raw=promptData.find(p=>p.categoryIds.includes(v2Category[type])).content;
+  promptData.push({id:'v2-'+id,title,desc,categoryIds:[v2Category[type]],content:raw.replace('約5分',duration)+'\n\n【この追加版の重点】\n'+extra});
+ }
+ v2Own=v2LoadOwn(v2Json(V2_CUSTOM_KEY,[]));promptData.push(...v2Own);
+ v2Settings=v2ValidSettings(v2Json(V2_SETTINGS_KEY,{}));
+ for(const [key,[label,...opts]] of Object.entries(V2_FIELDS)){
+  const wrap=document.createElement('label');wrap.className='block text-xs font-bold text-slate-700';
+  wrap.textContent=label;
+  const select=document.createElement('select');select.id='v2-setting-'+key;select.className='block mt-1 w-full border border-slate-300 rounded-lg px-2 py-2 text-sm font-normal bg-white';
+  for(const opt of opts)select.add(new Option(opt,opt));select.value=v2Settings[key];select.onchange=()=>{v2Settings[key]=select.value;v2SaveSettings()};wrap.append(select);v2El('v2-settings').append(wrap);
+ }
+ v2Status();
+}
+function v2Status(){let n=Object.values(v2Settings).filter(v=>v!=='従来どおり').length;v2El('v2-settings-status').textContent=n?'設定 '+n+'件反映中':'（従来どおり）'}
+function v2SaveSettings(){if(!safeStorageSet(V2_SETTINGS_KEY,JSON.stringify(v2Settings)))showToast('制作設定の保存に失敗しました');clearActiveSet();v2Status();renderDefaultPrompts();renderContent();for(const prefix of Object.keys(COLOR_BUILDER_MODAL_CONFIG))v2AugmentModal(prefix)}
+function v2ResetSettings(){v2Settings=v2ValidSettings({});for(const k of Object.keys(V2_FIELDS))v2El('v2-setting-'+k).value=v2Settings[k];v2SaveSettings()}
+function v2Rules(media){
+ const s=v2Settings;let a=[];
+ if(s.purpose!=='従来どおり')a.push('素材・目的：'+s.purpose+'。提供された資料の性質に合わせて構成する。');
+ if(s.analysis!=='従来どおり')a.push('分析視点：'+V2_ANALYSIS[s.analysis]);
+ if(s.audience!=='従来どおり')a.push('対象：'+s.audience+'。対象者に適した用語と深さで伝える。');
+ if(s.detail!=='従来どおり')a.push('情報量：'+s.detail+'。重要な根拠・留保を省略しない。');
+ if(['audio','script','video'].includes(media)&&s.duration!=='従来どおり')a.push('尺：全体を'+s.duration+'とする。この尺指定のみ、原文の時間指定に優先する。');
+ if(s.visibility==='一般公開')a.push('公開範囲：公開可能な資料・情報のみを使用し、会員限定資料や機密情報を出力に含めない。公開可否が不明なら明示し、公開用原稿から除外する。');
+ if(s.visibility==='政策リサーチ会員向け')a.push('公開範囲：政策リサーチ会員向け。会員向けの資料やリンクを一般向け投稿に転用しない。');
+ if(s.language!=='従来どおり')a.push('出力言語：'+s.language+'。固有名詞・公式名称・ロゴは正確に維持する。');
+ if(a.length)a.push('事実と分析・見通しを明確に区別し、会議発言・検討案・正式決定・実施済みを混同しない。出典、資料日付、数値の単位を必要に応じて明記する。');
+ return a.join('\n');
+}
+const V2_START='【追加制作条件（任意設定）】',V2_END='【追加制作条件ここまで】';
+function v2Augment(text,media){
+ const mark='\n\n'+V2_START, start=text.indexOf(mark);
+ if(start>=0){const end=text.indexOf(V2_END,start);if(end>=0)text=text.slice(0,start)+text.slice(end+V2_END.length)}
+ const rules=v2Rules(media);return rules?text+'\n\n'+V2_START+'\n'+rules+'\n'+V2_END:text;
+}
+const v2OldApply=applyCharacterProfile;
+applyCharacterProfile=function(content,type){const raw=v2OldApply(content,type);return ['audio','script'].includes(type)?v2Augment(raw,type):raw};
+function v2AugmentModal(prefix){
+ const el=v2El(COLOR_BUILDER_MODAL_CONFIG[prefix].textareaId);
+ if(el?.value)el.value=v2Augment(el.value,prefix);
+}
+const v2OldComic=updateComicPreview;
+updateComicPreview=function(force=false){if(colorModalManualEdited.comic&&!force){v2AugmentModal('comic');showToast('手動編集を保持中。設定を再反映する場合は「最新設定で再生成」を押してください');return}if(force&&colorModalManualEdited.comic&&!confirm('現在の手動編集を破棄して再生成しますか？'))return;v2OldComic(force);v2AugmentModal('comic')};
+const v2OldSlide=updateSlidePreview, v2OldSite=updateSitePreview, v2OldImage=updateImageDescPreview;
+updateSlidePreview=function(){v2OldSlide();v2AugmentModal('slide')};
+updateSitePreview=function(){v2OldSite();v2AugmentModal('site')};
+updateImageDescPreview=function(){v2OldImage();v2AugmentModal('image-desc')};
+const v2OldColorChange=onColorBuilderChange;
+onColorBuilderChange=function(prefix){v2OldColorChange(prefix);v2AugmentModal(prefix)};
+const v2OldReset=executeReset;
+executeReset=function(){v2OldReset();v2ResetSettings()};
+const v2OldSaveSet=executeSaveSet;
+executeSaveSet=function(){let count=customSets.length;v2OldSaveSet();if(customSets.length>count){customSets[customSets.length-1].production={...v2Settings};safeStorageSet(CUSTOM_SETS_STORAGE_KEY,JSON.stringify(customSets))}};
+const v2OldApplySet=applyCustomSet;
+applyCustomSet=function(id){v2OldApplySet(id);const set=customSets.find(x=>x.id===id);if(!set)return;v2Settings=v2ValidSettings(set.production||{});for(const k in V2_FIELDS)v2El('v2-setting-'+k).value=v2Settings[k];safeStorageSet(V2_SETTINGS_KEY,JSON.stringify(v2Settings));v2Status();renderDefaultPrompts();renderContent();for(const p in COLOR_BUILDER_MODAL_CONFIG)v2AugmentModal(p)};
+function v2Matches(item){
+ const q=(v2El('v2-search')?.value||'').normalize('NFKC').toLowerCase().trim();
+ const f=v2El('v2-filter')?.value||'all';
+ const source=item.id?.startsWith('custom-')?'custom':item.id?.startsWith('v2-')?'new':'original';
+ return (f==='all'||f===source)&&(!q||[item.title,item.desc,item.content].some(x=>String(x||'').normalize('NFKC').toLowerCase().includes(q)));
+}
+function v2Count(n){if(v2El('v2-count'))v2El('v2-count').textContent=n+'件 / 全'+promptData.length+'件'}
+function v2Button(text,fn,primary=false){let b=document.createElement('button');b.type='button';b.textContent=text;b.className=primary?'bg-blue-700 text-white px-3 py-2 rounded-lg text-xs font-bold':'border border-slate-300 text-slate-700 px-3 py-2 rounded-lg text-xs';b.onclick=fn;return b}
+function v2AddCardActions(footer,item){
+ footer.classList.add('flex-wrap','gap-2');
+ footer.append(v2Button('原文',()=>v2ViewRaw(item)),v2Button(item.id.startsWith('custom-')?'編集':'複製',()=>v2OpenEditor(item)));
+}
+function v2Dialog(title){v2El('v2-dialog-title').textContent=title;v2El('v2-dialog-body').replaceChildren();v2El('v2-dialog-footer').replaceChildren();openModalById('v2-modal','v2-modal-content');return [v2El('v2-dialog-body'),v2El('v2-dialog-footer')]}
+function v2Close(){closeModalById('v2-modal','v2-modal-content')}
+function v2Area(value,rows=12,readonly=false){let x=document.createElement('textarea');x.value=value;x.rows=rows;x.readOnly=readonly;x.className='w-full border border-slate-300 rounded-lg p-3 text-sm font-mono leading-relaxed resize-y';return x}
+function v2ViewRaw(item){const [b,f]=v2Dialog('原文：'+item.title);const t=v2Area(item.content,17,true);b.append(t);f.append(v2Button('原文をコピー',()=>safeCopyToClipboard(t.value).then(()=>showToast('原文をコピーしました')).catch(()=>showToast('コピーに失敗しました')),true))}
+function v2Labeled(b,label,control){let x=document.createElement('label');x.className='block text-xs font-bold text-slate-700';x.textContent=label;control.classList.add('block','w-full','mt-1');x.append(control);b.append(x);return control}
+function v2Input(value){let x=document.createElement('input');x.value=value;x.className='border border-slate-300 rounded-lg p-2 text-sm font-normal';return x}
+function v2Select(options,value){let x=document.createElement('select');x.className='border border-slate-300 rounded-lg p-2 text-sm bg-white';for(const [k,v] of Object.entries(options))x.add(new Option(v,k));if(value)x.value=value;return x}
+function v2OpenEditor(item){
+ const edit=item?.id?.startsWith('custom-');const [b,f]=v2Dialog(edit?'独自プロンプト編集':'独自プロンプト登録');
+ const title=v2Labeled(b,'タイトル',v2Input(item?(edit?item.title:item.title+'（複製）'):''));
+ const type=v2Labeled(b,'分類',v2Select({audio:'音声概要',image:'動画画像',script:'動画台本'},item?.type||'audio'));if(edit)type.disabled=true;
+ const desc=v2Labeled(b,'説明',v2Input(item?.desc||''));
+ const content=v2Labeled(b,'プロンプト原文',v2Area(item?.content||'',15));
+ if(edit&&item.history?.length){const h=v2Labeled(b,'過去の版を選んで復元・編集',v2Select({'':'選択しない',...Object.fromEntries(item.history.map((x,i)=>[i,x.date||('過去版 '+(i+1))]))},''));h.onchange=()=>{if(h.value==='')return;const old=item.history[Number(h.value)];title.value=old.title;desc.value=old.desc;content.value=old.content}}
+ f.append(v2Button('保存する',()=>{
+  if(!title.value.trim()||!content.value.trim()){showToast('タイトルと本文を入力してください');return}
+  const p={id:edit?item.id:'custom-'+v2UUID(),type:type.value,categoryIds:[v2Category[type.value]],title:title.value.trim().slice(0,200),desc:desc.value.slice(0,500),content:content.value,history:edit?[{date:new Date().toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}),title:item.title,desc:item.desc,content:item.content},...(item.history||[])].slice(0,10):[]};
+  const next=edit?v2Own.map(x=>x.id===p.id?p:x):[...v2Own,p];
+  if(!safeStorageSet(V2_CUSTOM_KEY,JSON.stringify(next))){showToast('保存できませんでした。端末の容量・設定を確認してください');return}
+  v2Own=next;if(edit)promptData.splice(promptData.findIndex(x=>x.id===p.id),1,p);else promptData.push(p);
+  currentCategoryId='all';v2El('v2-filter').value='custom';v2El('v2-search').value='';renderTabs();renderContent();renderDefaultPrompts();v2Close();showToast('独自プロンプトを保存しました');
+ },true))
+}
+const V2_MAKERS={
+ slide:{label:'スライド',options:['1〜2枚の短縮版','3〜5枚の経営層向け','5〜10枚の標準版','10〜15枚の詳細版','15〜20枚の報告書版','比較・新旧対照','5〜8枚の経営判断資料'],rule:'PPTX形式。各ページの結論を明確にし、根拠・出典・単位を添える。日本語ゴシック体を使用。全ページ右上に「一般社団法人日本みらい研」、表紙右下にWEB・文書・音声・動画の4アイコンを配置。図表・文字はできる限り編集可能にする。レンダリング後に重なり・文字切れを点検する。'},
+ site:{label:'HTML解説',options:['解説レポート','ダッシュボード','比較表','政策ロードマップ','インタラクティブ図解','政策の進捗'],rule:'単一のHTMLファイルで提供。PC・iPad・スマートフォン対応。必要な出典と単位・日付を明記。内部アンカーは同一ページ内で移動し、外部リンクは新規タブで開く。不要な入れ子iframeや秘密情報を含めない。文体はである調。'},
+ comic:{label:'コミック',options:['ビジネスストーリー','新旧・変更点の比較','データ解説','政策の仕組み','一般向け入門'],rule:'既存のコミック機能で選んだ構成・人物・画風・配色を尊重する。事実に基づき短いセリフと明確な図解を配置。架空の登場人物の発言を実際の会議発言として扱わない。日本語ゴシック体、ロゴ「一般社団法人日本みらい研」を配置。'},
+ image:{label:'解説画像',options:['要点まとめ','重要数値のハイライト','タイムライン','新旧比較','制度・仕組みのフロー','産業構造'],rule:'資料の実際の数値・関係を使い、架空のグラフや統計を作らない。ゴシック体・断定調。右上に日本みらい研の正式名称。十分な余白・視認性を確保する。'},
+ video:{label:'動画・音声',options:['2人のNotebookLM解説','HeyGen 1人の解説','30〜60秒ショート','ニュース型','データ・図表中心'],rule:'冒頭から直ちに核心へ入り、名前や役職の自己紹介を入れない。2人の場合は話者を区別し、違う声・視点で対話する。図表の根拠・日付・単位を明記し、内容に応じてスタジオと図表・現場画像を使い分ける。RIFJ名のある資料を用いる場合は結びに分析クレジットを音声で案内する。'},
+ social:{label:'広報・SNS',options:['4媒体一括（X・note・YouTube・LinkedIn）','X 本投稿＋返信','note 記事','YouTube タイトル・概要・章・タグ','サムネイル（人物あり・なし）','LinkedIn 法人向け投稿'],rule:'Xは1テーマ1本投稿＋返信。本文は注目点を簡潔にし、関連リンクは返信に分ける（会議紹介の場合、希望に応じ本投稿にYouTube URLを1つ）。noteは18文字以内を目安とした題名とである調の文章・タグ。YouTubeは内容に即したタイトル、説明、章立て候補（実測タイムスタンプなしなら時刻を捏造しない）、タグ。サムネイルは16:9で人物あり・なしの2案。LinkedInは企業の担当者が必要とする政策・産業影響に重点。公開範囲を必ず確認する。'},
+ report:{label:'文書・業務資料',options:['A4経営要約','政策変更点一覧','Q&A','週次政策ダイジェスト','業種別政策レポート','英語ブリーフ'],rule:'提供資料をもとに、経営判断または実務に必要な結論、根拠、未確定事項、次の確認事項を整理する。新旧比較資料がなければ変更を断定せず、事実と分析を分ける。'}
+};
+function v2OpenMaker(){
+ const [b,f]=v2Dialog('媒体別 制作プロンプト');
+ const media=v2Labeled(b,'制作物',v2Select(Object.fromEntries(Object.entries(V2_MAKERS).map(([k,v])=>[k,v.label])),'slide'));
+ const variant=v2Labeled(b,'構成・形式',v2Select({}));
+ const ratio=v2Labeled(b,'画像の縦横比（画像・サムネイル等）',v2Select({auto:'媒体に合わせる','16:9':'16:9 横長','1:1':'1:1 正方形','4:5':'4:5 縦長'},'auto'));
+ const theme=v2Labeled(b,'テーマ・会議名（任意）',v2Input(''));
+ const url=v2Labeled(b,'公開可能な出典URL（任意）',v2Input(''));
+ const extra=v2Labeled(b,'追記指示（任意）',v2Input(''));
+ const output=v2Labeled(b,'作成指示（直接編集可能）',v2Area(v2MakerDraft,15));
+ let dirty=v2MakerDirty;
+ output.oninput=()=>{dirty=true;v2MakerDirty=true;v2MakerDraft=output.value};
+ const gen=()=>{let m=V2_MAKERS[media.value];const parts=['提供された資料をもとに、'+m.label+'を作成する。','【形式】'+variant.value,m.rule,'資料にない事実・数値・出典・URLは作らない。出典を必ず示す。事実、推定、分析を区別し、政策の検討案と正式決定を混同しない。'];if(theme.value.trim())parts.push('【テーマ】'+theme.value.trim());if(url.value.trim())parts.push('【公開可能な出典URL】'+url.value.trim());if(ratio.value!=='auto'&&['image','social','comic','video'].includes(media.value))parts.push('【画像比率】'+ratio.value);if(['slide','site','comic','image'].includes(media.value)){let prefix=media.value==='image'?'image-desc':media.value;parts.push(buildColorPromptText(prefix,getColorPromptLang(prefix)))}if(media.value==='comic'||media.value==='video'){const selected=promptData.find(p=>p.id===defaultSelected.image);if(selected)parts.push('【現在の人物・画風リファレンス】\n'+v2OldApply(selected.content,'image'))}if(extra.value.trim())parts.push('【追記】'+extra.value.trim());output.value=v2Augment(parts.join('\n\n'),media.value);dirty=false;v2MakerDirty=false;v2MakerDraft=output.value;};
+ const fill=()=>{variant.replaceChildren();for(const t of V2_MAKERS[media.value].options)variant.add(new Option(t,t));if(!dirty)gen()};
+ media.onchange=fill;for(const x of [variant,ratio,theme,url,extra]){x.oninput=()=>{if(!dirty)gen()};x.onchange=x.oninput}
+ fill();
+ f.append(v2Button('選択内容で再生成',()=>{if(!dirty||confirm('手動編集した内容を再生成で置き換えますか？'))gen()}),v2Button('コピー',()=>{v2MakerDraft=output.value;safeCopyToClipboard(output.value).then(()=>showToast('制作プロンプトをコピーしました')).catch(()=>showToast('コピーに失敗しました'))},true));
+}
+function v2Export(){
+ const values={};for(const k of V2_KEYS){let v=safeStorageGet(k);if(v!==null)values[k]=v}
+ const payload=JSON.stringify({format:'RIFJ-prompt-manager',version:2,exportedAt:new Date().toISOString(),values},null,2);
+ const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='RIFJ_prompt_settings_'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);showToast('バックアップを作成しました')
+}
+async function v2Import(input){
+ let file=input.files?.[0];input.value='';if(!file)return;
+ if(file.size>8*1024*1024){showToast('ファイルが大きすぎます');return}
+ try{
+  const p=JSON.parse(await file.text());if(p.format!=='RIFJ-prompt-manager'||p.version!==2||!p.values||typeof p.values!=='object')throw Error('不正な形式');
+  const candidate={};for(const k of V2_KEYS)if(Object.hasOwn(p.values,k)){if(typeof p.values[k]!=='string')throw Error('設定形式が不正');candidate[k]=p.values[k]}
+  if(candidate[V2_CUSTOM_KEY])candidate[V2_CUSTOM_KEY]=JSON.stringify(v2LoadOwn(JSON.parse(candidate[V2_CUSTOM_KEY])));
+  if(candidate[V2_SETTINGS_KEY])candidate[V2_SETTINGS_KEY]=JSON.stringify(v2ValidSettings(JSON.parse(candidate[V2_SETTINGS_KEY])));
+  if(candidate[REF_IMAGE_STORAGE_KEY]&&!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(candidate[REF_IMAGE_STORAGE_KEY]))throw Error('画像形式が不正');
+  for(const k of [STORAGE_KEY,CUSTOM_SETS_STORAGE_KEY])if(candidate[k]){
+   const x=JSON.parse(candidate[k]);if(k===CUSTOM_SETS_STORAGE_KEY&&(!Array.isArray(x)||x.some(s=>!s||typeof s.name!=='string'||typeof s.id!=='string'||(s.suffix!==undefined&&typeof s.suffix!=='string'))))throw Error('お気に入り形式が不正');
+   if(k===STORAGE_KEY&&(!x||typeof x!=='object'||Array.isArray(x)))throw Error('選択形式が不正');
+  }
+  // Maintain existing custom templates and favorites; reject conflicting IDs instead of overwriting.
+  if(candidate[V2_CUSTOM_KEY]){
+    const existing=v2LoadOwn(v2Json(V2_CUSTOM_KEY,[])),incoming=v2LoadOwn(JSON.parse(candidate[V2_CUSTOM_KEY]));
+    const merged=new Map(existing.map(x=>[x.id,x]));for(const x of incoming){if(merged.has(x.id)&&JSON.stringify(merged.get(x.id))!==JSON.stringify(x)){throw Error('同じIDの独自プロンプトに別の版があります。現在の内容を保護するため復元を中止しました');}merged.set(x.id,x)}candidate[V2_CUSTOM_KEY]=JSON.stringify([...merged.values()])
+  }
+  if(candidate[CUSTOM_SETS_STORAGE_KEY]){
+    const existing=v2Json(CUSTOM_SETS_STORAGE_KEY,[]),incoming=JSON.parse(candidate[CUSTOM_SETS_STORAGE_KEY]);let merged=new Map(existing.map(x=>[x.id,x]));for(const x of incoming){if(!merged.has(x.id))merged.set(x.id,x)}if(merged.size>30)throw Error('お気に入りが30件を超えます');candidate[CUSTOM_SETS_STORAGE_KEY]=JSON.stringify([...merged.values()])
+  }
+  if(!confirm('バックアップから設定を復元しますか？ 現在の独自プロンプト・お気に入りは残します。'))return;
+  const old={};for(const k of Object.keys(candidate))old[k]=safeStorageGet(k);
+  for(const [k,v] of Object.entries(candidate)){if(!safeStorageSet(k,v)){for(const [key,prev] of Object.entries(old)){if(prev===null)safeStorageRemove(key);else safeStorageSet(key,prev)}throw Error('保存容量不足などのため復元できません')}}
+  location.reload();
+ }catch(e){showToast('復元できません：'+e.message)}
+}
+
     </script>
 </body>
 </html>
