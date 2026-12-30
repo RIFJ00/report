@@ -205,6 +205,7 @@
     <div class="flex flex-wrap gap-2">
       <button type="button" class="bg-blue-700 text-white rounded-lg px-3 py-2 text-xs font-bold" onclick="v2OpenMaker()">制作プロンプト</button>
       <button type="button" class="bg-sky-700 text-white hover:bg-sky-800 rounded-lg px-3 py-2 text-xs font-bold" onclick="v2OpenThumbnail()">サムネイル作成</button>
+      <button type="button" class="bg-teal-700 text-white hover:bg-teal-800 rounded-lg px-3 py-2 text-xs font-bold" onclick="v3OpenPublicity()">広報・営業プロンプト</button>
       <button type="button" class="border border-blue-300 text-blue-700 rounded-lg px-3 py-2 text-xs font-bold" onclick="v2OpenEditor()">＋ 独自プロンプト</button>
       <button type="button" class="border border-slate-300 rounded-lg px-3 py-2 text-xs" onclick="v2Export()">設定バックアップ</button>
       <label class="border border-slate-300 rounded-lg px-3 py-2 text-xs cursor-pointer">設定復元<input type="file" accept=".json,application/json" class="hidden" onchange="v2Import(this)"></label>
@@ -492,6 +493,25 @@
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">会議のポイント（コミック）のURL <span class="text-slate-400 font-normal">※任意</span></label>
                         <input type="text" id="x-input-comic" placeholder="https://..." oninput="updateXPostPreview()" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-black focus:outline-none">
+                    </div>
+                    <div class="border border-slate-200 rounded-lg p-3 space-y-2">
+                        <label for="x-meeting-mode" class="block text-xs font-bold text-slate-700">会議紹介の形式</label>
+                        <select id="x-meeting-mode" onchange="v3XModeChanged()" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white">
+                            <option value="traditional">従来どおり（定型文）</option>
+                            <option value="topic">会議別（注目ポイント・AI作成本文）</option>
+                        </select>
+                        <div id="x-topic-fields" hidden class="space-y-2">
+                           <label for="x-meeting-angle" class="block text-xs font-bold text-slate-700">訴求軸</label>
+                           <select id="x-meeting-angle" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white">
+                               <option>自動（会議内容に合わせる）</option><option>重要な政策変更</option><option>企業への関係</option><option>予算・数値</option><option>制度・規制</option><option>今後の予定</option><option>社会的課題</option>
+                           </select>
+                           <label for="x-meeting-body" class="block text-xs font-bold text-slate-700">会議別の紹介本文（1〜3文）</label>
+                           <textarea id="x-meeting-body" rows="4" oninput="updateXPostPreview()" placeholder="会議の注目点を入力、またはAIで作成した本文を貼り付け。会議名・日付・URL・タグは別途自動追加されます。" class="w-full border border-slate-300 rounded-lg p-2 text-sm resize-y"></textarea>
+                           <label for="x-meeting-tag" class="block text-xs font-bold text-slate-700">分野タグ（任意）</label>
+                           <input id="x-meeting-tag" oninput="updateXPostPreview()" placeholder="例：#AI政策" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                           <button type="button" onclick="v3CopyXMeetingPrompt(this)" class="w-full bg-teal-700 hover:bg-teal-800 text-white rounded-lg py-2 text-xs font-bold">AI作成用プロンプトをコピー</button>
+                           <p class="text-xs text-slate-500">ChatGPT等にコピーした指示と公開可能な「会議のポイント」を添付し、生成された紹介本文だけを貼り付けます。資料をこのページからAIに送信することはありません。</p>
+                        </div>
                     </div>
                 </div>
                 <!-- プレビュー -->
@@ -2210,11 +2230,19 @@
                 mainText += `\n\n▼YouTube版でのご視聴はこちら\n${video}`;
             }
 
+            if (document.getElementById('x-meeting-mode')?.value === 'topic') {
+                const body = document.getElementById('x-meeting-body').value.trim();
+                const tag = document.getElementById('x-meeting-tag').value.trim().split(/\s+/).filter(t=>/^#[^#\s]+$/.test(t)).slice(0,2).join(' ');
+                mainText = [body || '政府の会議を、毎日追う。', headerTitle, video && doc !== '[資料のURLを入力]' ? '会議のポイントと動画解説を公開しています。' : video ? '動画解説を公開しています。' : doc !== '[資料のURLを入力]' ? '会議のポイントを公開しています。' : '', ['#政策リサーチ','#日本みらい研',tag].filter(Boolean).join(' '), video ? '▼動画解説\n'+video : ''].filter(Boolean).join('\n\n');
+            }
             document.getElementById('x-post-main-preview').value = mainText;
 
             let replyText = `▼会議のポイント\n${doc}`;
             if (comic) {
                 replyText += `\n\n▼コミック解説\n${comic}`;
+            }
+            if (document.getElementById('x-meeting-mode')?.value === 'topic') {
+                replyText = [doc !== '[資料のURLを入力]' ? '▼会議のポイント\n'+doc : '', comic ? '▼コミック解説\n'+comic : ''].filter(Boolean).join('\n\n');
             }
             document.getElementById('x-post-reply-preview').value = replyText;
         }
@@ -3888,6 +3916,47 @@ async function v2Import(input){
   for(const [k,v] of Object.entries(candidate)){if(!safeStorageSet(k,v)){for(const [key,prev] of Object.entries(old)){if(prev===null)safeStorageRemove(key);else safeStorageSet(key,prev)}throw Error('保存容量不足などのため復元できません')}}
   location.reload();
  }catch(e){showToast('復元できません：'+e.message)}
+}
+
+
+/* 広報・営業専用プロンプト：従来のプロンプト原文や保存設定を変更しない */
+const V3_PUBLICITY_PROMPTS = Object.freeze({"reuse":"【目的】\nあなたは一般社団法人日本みらい研（RIFJ）の政策情報編集担当である。提供された政府会議のポイント、政策レポート、コラム、解説台本などの原稿を、用途と読者に応じて再構成する。新規調査や原稿の全面的な書き直しを目的とせず、既存の分析資産を最大限に活用する。\n\n【入力】\n・資料：添付ファイルまたは貼り付けた原文（複数可）\n・用途：4媒体一括（既定）／個別媒体／会員向け案内／営業資料\n・想定読者：経営層、経営企画、渉外、事業企画、政策実務者、一般読者等\n・公開範囲：一般公開可能／会員限定（不明な素材は一般公開しない）\n・公開可能なURL、会議名・省庁・開催日、テーマ、追加指定（任意）\n\n【作業】\n1. 資料の種類と核心を判断し、重要な結論・根拠・数値・具体的な対象・現在の進捗・今後の注目点を整理する。資料にない事実や出典は作らない。\n2. 使用目的ごとに情報を選別し、同文転載や原稿の単純な短縮ではなく、読み手に必要な情報を再編集する。\n3. 4媒体一括の場合は以下をすべて出力する。指定媒体のみの場合は該当するものだけ出力する。\n   X：核心を冒頭に置く投稿本文と返信。1〜2個の具体的論点、控えめなタグ、公開可能なURLのみ。会議の場合は本投稿にYouTube URL、返信に会議のポイントURL（任意でコミック）を配置する。\n   note：政策の背景、重要な論点、根拠、今後の注目点を整理した記事（目安800〜1500字、である調）。元がコラムの場合は筆者の評価と事実を分けて維持する。\n   YouTube：タイトル案2案、概要文、2〜3分の読み上げ用台本、サムネイルの短い見出し案。指定がなければ通常動画は横長16:9、Shorts向けは縦長9:16を提案する。\n   LinkedIn：企業の意思決定や政策対応との関係を中心にした投稿（目安300〜600字）。影響が資料で確定しない場合は確認すべき論点として示し、自然な公式HPへの導線を付ける。\n   アメブロ・Facebookは必要時のみnote・広報投稿の再利用案を添える。\n4. 会員向け案内では関連する動画・音声・HTML・コミック等が実際に存在すれば案内する。営業利用の場合は公開可能なレポート見本と公式サービス紹介への導線を提案する。\n\n【共通ルール】\n事実・会議の発言・検討案・正式決定・実施済み・筆者の見解を混同しない。数字の単位・対象時点・条件を守る。無理にすべての媒体に同じ論点を入れない。会員限定URL・資料や機密情報を公開用原稿へ転用しない。公開URL、効果、対象企業、将来機能を推測で作らない。不足は「要確認」とし、原稿外に列挙する。投稿前に人が最終確認できる形で出力し、自動投稿はしない。","service":"【目的】\n一般社団法人日本みらい研の法人向け政策情報サービス「政策リサーチ」を、潜在顧客に適切に理解してもらう紹介・営業用コンテンツを作成する。単なる機能一覧にせず、対象部署の課題、利用場面、得られる価値、次の行動を具体的に示す。\n\n【入力】\n・最新の公式HP、サービス紹介資料、機能説明、実績資料、公開可能な会議解説・政策レポート見本\n・対象：経営層／経営企画／渉外・政府対応／事業企画／調査部門／業界団体等\n・媒体：4媒体一括（既定）／X／note／YouTube／LinkedIn／営業メール／資料説明\n・主題：サービス全体／会議資料収集／予算・法案・規制／AI分析／会議のポイント／動画・音声／HTML・コミック等\n・時期：現行サービス紹介（既定）／新バージョン予告／正式リリース後（確認済み情報のみ）\n\n【作業】\n1. 対象部署にとっての政策情報収集の課題を、入力資料に根拠のある具体例とともに整理する。\n2. 「課題→政策リサーチの利用場面→利用者にとっての価値→次の行動」の流れで構成する。政策形成段階から追跡できること、一次資料の収集・検索、分析や視覚的な解説等、実際の機能から当該テーマに関連するものを選ぶ。\n3. 4媒体一括の場合は、Xの短い本投稿・返信、noteのサービス解説記事、YouTubeの2〜3分の台本・タイトル・概要、LinkedInの法人担当者向け投稿を別々に出力する。個別媒体指定の場合はその媒体のみ。営業メールは相手の業務に即した件名と簡潔な本文、説明資料は見出しと構成案を作る。\n4. CTAは原則1つ。目的に合わせて公式HP https://www.rifj.jp/ 、サービス詳細 https://report.rifj.jp/pr/ 、問い合わせ https://www.rifj.jp/contact/ のうち指定された公開URLへ誘導する。無料トライアル等は最新の資料で条件が確認できる場合だけ案内する。\n5. 新バージョンは現行サービスと混同しない。2027年後半のリリース予定は公開許可がある場合に限り、予定として記載する。未公開の開発内容は出さない。\n\n【厳守】\n実績数、料金、収録項目、更新頻度、削減効果、他社比較、唯一性、無料トライアル条件などは確認済み最新資料に基づく。不明な数値や顧客事例・効果を作らない。モデルケースは試算と明示し、実績と混同しない。誇張や過剰な販売表現は避ける。会員限定情報は一般公開しない。資料間に相違があれば確認事項を原稿外に示す。自動送信・投稿は行わない。","meeting":"【目的】\n添付された「会議のポイント」（通常2ページ）または公開可能な会議資料から、一般社団法人日本みらい研のX投稿を作成する。会議の要点は資料で解説済みのため、本文で同じ説明を網羅する必要はない。会議固有の「なぜ注目すべきか」を示し、動画や資料を確認したくなる入口を作る。\n\n【入力】\n・会議のポイント（PDF等）、省庁、会議名、開催日\n・公開するYouTube動画URL\n・会議のポイントURL、任意でコミックURL\n・訴求軸：自動（既定）／重要な政策変更／企業への関係／予算・数値／制度・規制／今後の予定／社会的課題\n・長さ：簡潔（既定）／標準\n\n【作業】\n1. 資料を読み、会議固有の最重要論点を1〜2点選ぶ。テーマに応じて、何が検討・提示されたのか、どの分野に関係するのか、なぜ注目されるのかを短く示す。数字が重要なら単位と比較条件を正確に示す。会議の正式名称・開催日・省庁は入力または資料で確認する。\n2. 本投稿は主題を先に置き、会議固有の要点・注目する理由を1〜3文で示す。次に省庁・会議名・開催日を簡潔に記し、動画や会議のポイントを案内する。日本みらい研の連載として「政府の会議を、毎日追う。」は自然に使える場合に残す。主投稿には原則YouTube URLだけを置く。\n3. 返信は「▼会議のポイント」＋指定の公開URL。「▼コミック解説」はURLがある場合のみ。URLの捏造は禁止。ハッシュタグは必要最小限とし、会議内容に応じた分野タグを選ぶ。\n4. 簡潔版と標準版の2候補を出す。簡潔版は通常投稿の字数制約を意識し、URL・タグ込みで投稿画面の実際の文字数を確認できるようにする。長い正式会議名は必要に応じて意味を変えない短縮表記とする。\n5. 資料がない、または重要論点が特定できない場合は推測せず、従来の告知型を提案し、不足する入力を明記する。\n\n【厳守】\n会議で議論した事項を決定事項にすり替えない。企業への影響を断定できない場合は「確認すべき論点」とする。出典にない数値・事実・評価・URLを追加しない。会員限定資料は公開しない。過度な煽り、同文の定型前置き、資料内容の全面転載は避ける。投稿・返信を別々に出力し、人が確認してから投稿する。"});
+const V3_PUBLICITY_LABELS = {reuse:'用途・媒体別の再構成（4媒体一括）',service:'政策リサーチ紹介・法人営業',meeting:'会議内容に合わせたX投稿'};
+function v3PublicityText(key, audience, media, scope, notes) {
+ const base = V3_PUBLICITY_PROMPTS[key];
+ if(!base)return '';
+ return base+'\n\n【今回の指定】\n'+[
+ audience.trim()?'対象：'+audience.trim():'',
+ key==='meeting'?'媒体：X': '媒体：'+media,
+ '公開範囲：'+scope,
+ notes.trim()?'追加情報（公開範囲を確認して提供）：\n'+notes.trim():'資料はAIに別途添付する。'
+ ].filter(Boolean).join('\n');
+}
+function v3OpenPublicity(){
+ const [b,f]=v2Dialog('広報・営業 専用プロンプト');
+ const info=document.createElement('p');info.className='text-xs text-slate-600';info.textContent='既存資料を用途に応じて再構成します。作成した指示はChatGPT等に貼り付け、公開可能な資料を添付してください。設定や原文は変更しません。';b.append(info);
+ const key=v2Labeled(b,'プロンプトの用途',v2Select(V3_PUBLICITY_LABELS,'reuse'));
+ const audience=v2Labeled(b,'対象（任意）',v2Input(''));audience.placeholder='例：経営企画、渉外、事業企画、一般読者';
+ const media=v2Labeled(b,'展開媒体',v2Select({'4媒体一括（X・note・YouTube・LinkedIn）':'4媒体一括（X・note・YouTube・LinkedIn）',X:'X',note:'note',YouTube:'YouTube',LinkedIn:'LinkedIn',営業メール:'営業メール',会員向け案内:'会員向け案内',営業資料:'営業資料'},'4媒体一括（X・note・YouTube・LinkedIn）'));
+ const scope=v2Labeled(b,'公開範囲',v2Select({'一般公開可能な情報のみ':'一般公開可能な情報のみ','会員向け（一般公開不可）':'会員向け（一般公開不可）'},'一般公開可能な情報のみ'));
+ const notes=v2Labeled(b,'テーマ・公開可能なURL・追記（任意）',v2Area('',3));notes.placeholder='テーマ・URL・用途など。会員限定資料は一般公開用の欄に貼らないでください。';
+ const output=v2Labeled(b,'AIへ貼り付けるプロンプト',v2Area('',15,true));
+ const gen=()=>{media.disabled=key.value==='meeting';scope.disabled=key.value==='meeting';output.value=v3PublicityText(key.value,audience.value,media.value,key.value==='meeting'?'一般公開可能な情報のみ':scope.value,notes.value)};
+ for(const x of [key,audience,media,scope,notes]){x.addEventListener('input',gen);x.addEventListener('change',gen)}
+ gen();
+ f.append(v2Button('コピーする',()=>safeCopyToClipboard(output.value).then(()=>showToast('広報・営業プロンプトをコピーしました')).catch(()=>showToast('コピーに失敗しました')),true));
+}
+function v3XModeChanged(){
+ const topic=document.getElementById('x-meeting-mode').value==='topic';
+ document.getElementById('x-topic-fields').hidden=!topic;
+ updateXPostPreview();
+}
+function v3XMeetingPrompt(){
+ const val=id=>document.getElementById(id)?.value.trim()||'未入力（資料から確認）';
+ return V3_PUBLICITY_PROMPTS.meeting+'\n\n【今回のフォーム入力】\n省庁：'+val('x-input-ministry')+'\n開催日：'+val('x-input-date')+'\n会議名：'+val('x-input-meeting')+'\n動画URL：'+val('x-input-video')+'\n会議のポイントURL：'+val('x-input-doc')+'\nコミックURL：'+val('x-input-comic')+'\n訴求軸：'+val('x-meeting-angle')+'\n\n【今回の出力形式（X投稿ツールへ戻す場合、優先）】\n添付の会議のポイントに基づく紹介本文だけを1〜3文で出力する。会議名・省庁・日付・リンク・ハッシュタグ・定型の案内文はツールが追加するので本文には含めない。重要な論点と注目する理由を簡潔に伝える。本文以外に必要なら、推奨分野タグを別行に1つだけ示す。情報が不足した場合は本文を創作せず不足内容を伝える。';
+}
+function v3CopyXMeetingPrompt(btn){
+ copyTextToClipboardWithBtn(v3XMeetingPrompt(),btn,'AI作成用プロンプトをコピーしました');
 }
 
     </script>
