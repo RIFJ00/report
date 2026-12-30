@@ -3751,6 +3751,19 @@ const V2_THUMB_MEDIA=Object.freeze({
  x:{name:'X',ratio:'1:1 正方形',style:'タイムラインで瞬時に理解できる強いコントラストと大きな主役。文字は必要最小限。縮小・トリミングに備えて四辺に余白を確保する。'},
  linkedin:{name:'LinkedIn',ratio:'1:1 正方形',style:'企業の経営・実務担当者に向けた知的なビジネス誌風。過度に煽らず、政策・産業・数字の意味を短く明快に伝える。'}
 });
+// サムネイルの基調カラー：自動は従来の出力を維持する。
+const V2_THUMB_PALETTES=Object.freeze({
+ navy:{name:'ネイビー（知的・重厚）',base:'#1B2A4A',accent:'#EAB308',ink:'#FFFFFF',hint:'政策・外交・安全保障・金融。濃紺を主役にし、金色は重要な数値や要点に絞る。'},
+ blue:{name:'ブルー（信頼・ビジネス）',base:'#1D4ED8',accent:'#FDE047',ink:'#FFFFFF',hint:'経済・行政・企業向け。明快な青を背景や主要要素に使い、黄色の強調は控えめにする。'},
+ sky:{name:'スカイブルー（爽やか・DX）',base:'#E0F2FE',accent:'#0369A1',ink:'#0C4A6E',hint:'デジタル・技術・教育。明るい水色と深い青で透明感と見やすさを両立。'},
+ green:{name:'セージ・グリーン（自然・安心）',base:'#E8EFEA',accent:'#166534',ink:'#24332B',hint:'環境・農業・地域・医療・福祉。柔らかい緑で誠実さと親しみやすさを出す。'},
+ beige:{name:'ベージュ・生成り（上品・落ち着き）',base:'#F5F0E6',accent:'#9A3412',ink:'#3E362E',hint:'コラム・歴史・文化・一般向け解説。温かい素材感と落ち着いた編集デザイン。'},
+ red:{name:'深紅・ボルドー（注目・重厚）',base:'#7F1D1D',accent:'#FDE68A',ink:'#FFFFFF',hint:'政治・重要な政策転換・重大な論点。過剰な警告表現を避け、焦点を一つにする。'},
+ orange:{name:'テラコッタ・オレンジ（活力・親しみ）',base:'#9A3412',accent:'#FDE68A',ink:'#FFFFFF',hint:'地域・産業・暮らし・社会課題。温かみと活力を持たせ、煽情的な演出は避ける。'},
+ purple:{name:'パープル・インディゴ（先進・未来）',base:'#3730A3',accent:'#67E8F9',ink:'#FFFFFF',hint:'AI・研究開発・未来戦略。先進的だが装飾や発光を過度にしない。'},
+ charcoal:{name:'チャコール・ブラック（硬派・高級感）',base:'#1A1A1A',accent:'#F59E0B',ink:'#FFFFFF',hint:'深掘り・分析・ドキュメンタリー。暗色の中に明瞭な見出しと要点を置く。'},
+ white:{name:'ホワイト・ライトグレー（清潔・客観）',base:'#F7F9FC',accent:'#1D4ED8',ink:'#202124',hint:'統計・制度・政策資料。余白と明瞭な図表で情報の整理を優先。'}
+});
 function v2BuildThumbnailPrompt(input,settings=v2Settings){
  const scene=V2_THUMB_SCENARIOS[input.scenario]||V2_THUMB_SCENARIOS.meeting;
  const keys=input.media==='all'?Object.keys(V2_THUMB_MEDIA):[Object.hasOwn(V2_THUMB_MEDIA,input.media)?input.media:'youtube'];
@@ -3767,6 +3780,8 @@ function v2BuildThumbnailPrompt(input,settings=v2Settings){
   const m=V2_THUMB_MEDIA[k],ratio=k==='linkedin'&&input.linkedinWide?'16:9 横長':m.ratio;
   lines.push('・'+m.name+'：'+ratio+'。'+m.style);
  }
+ const palette=Object.hasOwn(V2_THUMB_PALETTES,input.palette)?V2_THUMB_PALETTES[input.palette]:null;
+ if(palette)lines.push('【色調・基調カラー】'+palette.name,'・基調色：'+palette.base+'／強調色：'+palette.accent+'／基本文字色：'+palette.ink+'。背景・見出し・図形の配色を統一し、文字と背景の十分なコントラストを確保する。人物の肌色・写真・資料の意味を損なう色変更は避け、必要に応じて白・黒等の中立色を補助的に用いる。','・'+palette.hint+' 媒体ごとの視認性を保ちながら、選んだ基調カラーを全案に反映する。');
  lines.push('【デザイン案】');
  if(plans.includes('a'))lines.push('A案｜人物・疑問・社会的関心型：'+scene.a+' 人物は内容に直接関係する場合のみ使用する。無関係なら無理に入れず、場面・象徴で代替する。');
  if(plans.includes('b'))lines.push('B案｜人物なし・データ／専門性型：'+scene.b+' 人物、人物シルエット、顔写真は入れない。数値の根拠がない場合は象徴的な図解・物を用いる。');
@@ -3789,6 +3804,9 @@ function v2OpenThumbnail(){
  const media=v2Labeled(b,'投稿媒体',v2Select({...Object.fromEntries(Object.entries(V2_THUMB_MEDIA).map(([k,v])=>[k,v.name])),all:'4媒体一括（YouTube・note・X・LinkedIn）'},'youtube'));media.id='v2-thumb-media';
  const plans=v2Labeled(b,'作成案',v2Select({both:'A案・B案（人物あり・なし／2案）',a:'A案（人物・問題提起型）',b:'B案（人物なし・データ型）'},'both'));plans.id='v2-thumb-plans';
  const wide=v2Labeled(b,'LinkedInの比率（LinkedIn選択時のみ）',v2Select({square:'1:1 正方形',wide:'16:9 横長'},'square'));wide.id='v2-thumb-wide';
+ const palette=v2Labeled(b,'色調・基調カラー',v2Select({auto:'自動（従来どおり・テーマと媒体に合わせる）',...Object.fromEntries(Object.entries(V2_THUMB_PALETTES).map(([k,v])=>[k,v.name]))},'auto'));palette.id='v2-thumb-palette';
+ const swatches=document.createElement('div');swatches.id='v2-thumb-swatches';swatches.className='flex flex-wrap items-center gap-2 p-2 border border-slate-200 bg-slate-50 rounded-lg text-xs text-slate-600';b.append(swatches);
+ const renderSwatches=()=>{swatches.replaceChildren();const p=Object.hasOwn(V2_THUMB_PALETTES,palette.value)?V2_THUMB_PALETTES[palette.value]:null;if(!p){swatches.textContent='色調は資料・テーマ・媒体に合わせてAIが自動選定します。';return;}for(const [label,hex] of [['基調色',p.base],['強調色',p.accent],['文字色',p.ink]]){const chip=document.createElement('span');chip.className='inline-flex items-center gap-1.5 whitespace-nowrap';const block=document.createElement('span');block.className='inline-block h-5 w-5 rounded border border-slate-300';block.style.backgroundColor=hex;block.setAttribute('aria-hidden','true');chip.append(block,document.createTextNode(label+' '+hex));swatches.append(chip)}};
  const theme=v2Labeled(b,'テーマ・会議名・動画内容（任意）',v2Input(''));theme.id='v2-thumb-theme';theme.placeholder='例：2027年度予算案の評価';
  const title=v2Labeled(b,'指定メイン見出し（任意）',v2Input(''));title.id='v2-thumb-title';title.placeholder='空欄ならAIが資料に基づき提案';
  const subtitle=v2Labeled(b,'指定サブタイトル（任意）',v2Input(''));subtitle.id='v2-thumb-subtitle';
@@ -3797,11 +3815,11 @@ function v2OpenThumbnail(){
  const output=v2Labeled(b,'コピー用プロンプト（直接編集可能）',v2Area('',15));output.id='v2-thumb-output';
  const status=document.createElement('p');status.className='text-xs text-slate-500';b.append(status);
  let edited=false;
- const get=()=>({scenario:scene.value,media:media.value,plans:plans.value,linkedinWide:wide.value==='wide',theme:theme.value,title:title.value,subtitle:subtitle.value,logo:logo.value,extra:extra.value});
- const regenerate=()=>{output.value=v2BuildThumbnailPrompt(get());edited=false;status.textContent='選択内容に連動しています。';wide.disabled=!['linkedin','all'].includes(media.value);};
+ const get=()=>({scenario:scene.value,media:media.value,plans:plans.value,linkedinWide:wide.value==='wide',palette:palette.value,theme:theme.value,title:title.value,subtitle:subtitle.value,logo:logo.value,extra:extra.value});
+ const regenerate=()=>{renderSwatches();output.value=v2BuildThumbnailPrompt(get());edited=false;status.textContent='選択内容に連動しています。';wide.disabled=!['linkedin','all'].includes(media.value);};
  output.oninput=()=>{edited=true;status.textContent='手動編集を保持中。選択内容を再反映する場合は「選択内容で再生成」を押してください。';}
- const refresh=()=>{wide.disabled=!['linkedin','all'].includes(media.value);if(!edited)regenerate()};
- for(const el of [scene,media,plans,wide,theme,title,subtitle,logo,extra]){el.oninput=refresh;el.onchange=refresh;}
+ const refresh=()=>{renderSwatches();wide.disabled=!['linkedin','all'].includes(media.value);if(!edited)regenerate()};
+ for(const el of [scene,media,plans,wide,palette,theme,title,subtitle,logo,extra]){el.oninput=refresh;el.onchange=refresh;}
  regenerate();
  f.append(v2Button('選択内容で再生成',()=>{if(!edited||confirm('手動編集した内容を選択条件で再生成しますか？'))regenerate()}),v2Button('コピー',()=>{if(!edited)regenerate();safeCopyToClipboard(output.value).then(()=>showToast('サムネイル用プロンプトをコピーしました')).catch(()=>showToast('コピーに失敗しました'))},true));
 }
