@@ -3526,8 +3526,20 @@ const V2_NEW=[
  ['script-business','script','企業・産業影響解説','企業の意思決定に役立つ台本。','約5分','進行役は企業の実務目線で問いかけ、専門家は対象業界、機会、制度対応、次の確認事項を整理する。'],
  ['script-diff','script','政策変更点・進捗比較','前回資料との比較に適する。','約5分','前回と今回の資料で確認できる差分を説明する。比較資料がない場合は新旧の差分を断定しない。'],
  ['script-data','script','数値・データ中心の解説','予算や統計の伝達に適する。','約5分','主要数値を単位、対象時点、分母、比較条件とともに提示し、資料にない数値や図表は作成しない。'],
- ['script-major','script','重要政策・詳細解説','背景と複数の論点を掘り下げる。','約10分','政策の背景、重要施策、議論の争点、実施主体、工程を段階的に解説する。']
+ ['script-major','script','重要政策・詳細解説','背景と複数の論点を掘り下げる。','約10分','政策の背景、重要施策、議論の争点、実施主体、工程を段階的に解説する。'],
+ ['script-short','script','ショート動画用（2〜3分）','政策・会議・コラムの結論と重要ポイントを短時間で伝える対話台本。','2〜3分','最重要の結論とその根拠、企業・社会への意味、次に注目する点を優先し、テーマに合わない項目は無理に盛り込まない。']
 ];
+// 新規のショート動画台本のみ、既存の基本用を複製して要約向けに調整する。
+function v2MakeOfficialPrompt(id,type,title,desc,duration,extra,raw){
+ let content=raw.replace('約5分',duration);
+ if(id==='script-short'){
+  content=content.replace('提供されたすべてのソース資料を網羅的に統合し、全体の長さが','提供されたすべてのソース資料を確認し、最重要の結論と根拠を絞り込み、全体の長さが')
+   .replace('必ずアップロードしたすべてのソース資料内のデータと事実を網羅・引用して解説を行なうこと。','すべてのソース資料を確認したうえで、短い尺で伝えるべき重要なデータと事実を優先して引用・解説すること。省略しても結論や留保の意味を変えないこと。');
+ }
+ content+='\n\n【この追加版の重点】\n'+extra;
+ if(id==='script-short')content+='\n\n【ショート動画の構成・進行】\n・冒頭：あいさつや自己紹介を入れず、最初の数秒で結論、重要な変化、核心の問いのいずれかを提示する。\n・本編：重要な論点を原則1〜3点に絞り、何が起きたのか、根拠は何か、なぜ重要なのかを短い問いと回答で説明する。専門用語には必要最小限の補足を加える。\n・結び：要点と今後の確認事項を簡潔にまとめ、該当資料がある場合は既定の音声クレジットを入れる。\n・指定尺の範囲に収まるよう、繰り返し・長い導入・過度な相づち・枝葉の説明を省く。早口に詰め込まず、自然な話速で聞き取りやすくする。\n・重要な数字は単位・対象時点とともに説明し、検討段階と決定済み事項、事実と論評を区別する。\n・出力は話者を明確に区別した読み上げ用台本とする。話者名・役割は台本上の識別用とし、ナレーションでは読み上げない。';
+ return {id:'v2-'+id,title,desc,categoryIds:[v2Category[type]],content};
+}
 function v2LoadOwn(x){
  if(!Array.isArray(x))return [];
  const seen=new Set();
@@ -3542,7 +3554,7 @@ function v2Init(){
  }
  for(const [id,type,title,desc,duration,extra] of V2_NEW){
   const raw=promptData.find(p=>p.categoryIds.includes(v2Category[type])).content;
-  promptData.push({id:'v2-'+id,title,desc,categoryIds:[v2Category[type]],content:raw.replace('約5分',duration)+'\n\n【この追加版の重点】\n'+extra});
+  promptData.push(v2MakeOfficialPrompt(id,type,title,desc,duration,extra,raw));
  }
  v2Own=v2LoadOwn(v2Json(V2_CUSTOM_KEY,[]));promptData.push(...v2Own);
  v2Settings=v2ValidSettings(v2Json(V2_SETTINGS_KEY,{}));
@@ -3720,8 +3732,10 @@ function v2OpenEditor(item){
   currentCategoryId='all';v2El('v2-filter').value='custom';v2El('v2-search').value='';renderTabs();renderContent();renderDefaultPrompts();v2Close();showToast('独自プロンプトを保存しました');
  },true))
 }
+const V2_SLIDE_AUTO='内容に合わせてページ自動設定（ページ制限なし）';
+const V2_SLIDE_AUTO_RULE='【ページ数】固定の枚数・上限・下限を設けず、資料の分量、重要論点、図表の必要性に応じて適切なページ数を自動決定する。重要な内容を省略したり、無理に1ページへ詰め込んだりせず、必要なページに分割する。冗長なページは作らない。';
 const V2_MAKERS={
- slide:{label:'スライド',options:['1〜2枚の短縮版','3〜5枚の経営層向け','5〜10枚の標準版','10〜15枚の詳細版','15〜20枚の報告書版','比較・新旧対照','5〜8枚の経営判断資料'],rule:'PPTX形式。各ページの結論を明確にし、根拠・出典・単位を添える。日本語ゴシック体を使用。全ページ右上に「一般社団法人日本みらい研」、表紙右下にWEB・文書・音声・動画の4アイコンを配置。図表・文字はできる限り編集可能にする。レンダリング後に重なり・文字切れを点検する。'},
+ slide:{label:'スライド',options:[V2_SLIDE_AUTO,'1〜2枚の短縮版','3〜5枚の経営層向け','5〜10枚の標準版','10〜15枚の詳細版','15〜20枚の報告書版','比較・新旧対照','5〜8枚の経営判断資料'],rule:'PPTX形式。各ページの結論を明確にし、根拠・出典・単位を添える。日本語ゴシック体を使用。全ページ右上に「一般社団法人日本みらい研」、表紙右下にWEB・文書・音声・動画の4アイコンを配置。図表・文字はできる限り編集可能にする。レンダリング後に重なり・文字切れを点検する。'},
  site:{label:'HTML解説',options:['解説レポート','ダッシュボード','比較表','政策ロードマップ','インタラクティブ図解','政策の進捗'],rule:'単一のHTMLファイルで提供。PC・iPad・スマートフォン対応。必要な出典と単位・日付を明記。内部アンカーは同一ページ内で移動し、外部リンクは新規タブで開く。不要な入れ子iframeや秘密情報を含めない。文体はである調。'},
  comic:{label:'コミック',options:['ビジネスストーリー','新旧・変更点の比較','データ解説','政策の仕組み','一般向け入門'],rule:'既存のコミック機能で選んだ構成・人物・画風・配色を尊重する。事実に基づき短いセリフと明確な図解を配置。架空の登場人物の発言を実際の会議発言として扱わない。日本語ゴシック体、ロゴ「一般社団法人日本みらい研」を配置。'},
  image:{label:'解説画像',options:['要点まとめ','重要数値のハイライト','タイムライン','新旧比較','制度・仕組みのフロー','産業構造'],rule:'資料の実際の数値・関係を使い、架空のグラフや統計を作らない。ゴシック体・断定調。右上に日本みらい研の正式名称。十分な余白・視認性を確保する。'},
@@ -3837,7 +3851,7 @@ function v2OpenMaker(){
  const output=v2Labeled(b,'作成指示（直接編集可能）',v2Area(v2MakerDraft,15));
  let dirty=v2MakerDirty;
  output.oninput=()=>{dirty=true;v2MakerDirty=true;v2MakerDraft=output.value};
- const gen=()=>{let m=V2_MAKERS[media.value];const parts=['提供された資料をもとに、'+m.label+'を作成する。','【形式】'+variant.value,m.rule,'資料にない事実・数値・出典・URLは作らない。出典を必ず示す。事実、推定、分析を区別し、政策の検討案と正式決定を混同しない。'];if(theme.value.trim())parts.push('【テーマ】'+theme.value.trim());if(url.value.trim())parts.push('【公開可能な出典URL】'+url.value.trim());if(ratio.value!=='auto'&&['image','social','comic','video'].includes(media.value))parts.push('【画像比率】'+ratio.value);if(['slide','site','comic','image'].includes(media.value)){let prefix=media.value==='image'?'image-desc':media.value;parts.push(buildColorPromptText(prefix,getColorPromptLang(prefix)))}if(media.value==='comic'||media.value==='video'){const selected=promptData.find(p=>p.id===defaultSelected.image);if(selected)parts.push('【現在の人物・画風リファレンス】\n'+v2OldApply(selected.content,'image'))}if(extra.value.trim())parts.push('【追記】'+extra.value.trim());output.value=v2Augment(parts.join('\n\n'),media.value);dirty=false;v2MakerDirty=false;v2MakerDraft=output.value;};
+ const gen=()=>{let m=V2_MAKERS[media.value];const parts=['提供された資料をもとに、'+m.label+'を作成する。','【形式】'+variant.value,m.rule,'資料にない事実・数値・出典・URLは作らない。出典を必ず示す。事実、推定、分析を区別し、政策の検討案と正式決定を混同しない。'];if(media.value==='slide'&&variant.value===V2_SLIDE_AUTO)parts.push(V2_SLIDE_AUTO_RULE);if(theme.value.trim())parts.push('【テーマ】'+theme.value.trim());if(url.value.trim())parts.push('【公開可能な出典URL】'+url.value.trim());if(ratio.value!=='auto'&&['image','social','comic','video'].includes(media.value))parts.push('【画像比率】'+ratio.value);if(['slide','site','comic','image'].includes(media.value)){let prefix=media.value==='image'?'image-desc':media.value;parts.push(buildColorPromptText(prefix,getColorPromptLang(prefix)))}if(media.value==='comic'||media.value==='video'){const selected=promptData.find(p=>p.id===defaultSelected.image);if(selected)parts.push('【現在の人物・画風リファレンス】\n'+v2OldApply(selected.content,'image'))}if(extra.value.trim())parts.push('【追記】'+extra.value.trim());output.value=v2Augment(parts.join('\n\n'),media.value);dirty=false;v2MakerDirty=false;v2MakerDraft=output.value;};
  const fill=()=>{variant.replaceChildren();for(const t of V2_MAKERS[media.value].options)variant.add(new Option(t,t));if(!dirty)gen()};
  media.onchange=fill;for(const x of [variant,ratio,theme,url,extra]){x.oninput=()=>{if(!dirty)gen()};x.onchange=x.oninput}
  fill();
