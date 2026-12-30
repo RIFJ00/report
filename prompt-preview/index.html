@@ -204,6 +204,7 @@
     <h2 class="font-bold text-slate-800">制作設定・プロンプト管理</h2>
     <div class="flex flex-wrap gap-2">
       <button type="button" class="bg-blue-700 text-white rounded-lg px-3 py-2 text-xs font-bold" onclick="v2OpenMaker()">制作プロンプト</button>
+      <button type="button" class="bg-sky-700 text-white hover:bg-sky-800 rounded-lg px-3 py-2 text-xs font-bold" onclick="v2OpenThumbnail()">サムネイル作成</button>
       <button type="button" class="border border-blue-300 text-blue-700 rounded-lg px-3 py-2 text-xs font-bold" onclick="v2OpenEditor()">＋ 独自プロンプト</button>
       <button type="button" class="border border-slate-300 rounded-lg px-3 py-2 text-xs" onclick="v2Export()">設定バックアップ</button>
       <label class="border border-slate-300 rounded-lg px-3 py-2 text-xs cursor-pointer">設定復元<input type="file" accept=".json,application/json" class="hidden" onchange="v2Import(this)"></label>
@@ -3728,6 +3729,83 @@ const V2_MAKERS={
  social:{label:'広報・SNS',options:['4媒体一括（X・note・YouTube・LinkedIn）','X 本投稿＋返信','note 記事','YouTube タイトル・概要・章・タグ','サムネイル（人物あり・なし）','LinkedIn 法人向け投稿'],rule:'Xは1テーマ1本投稿＋返信。本文は注目点を簡潔にし、関連リンクは返信に分ける（会議紹介の場合、希望に応じ本投稿にYouTube URLを1つ）。noteは18文字以内を目安とした題名とである調の文章・タグ。YouTubeは内容に即したタイトル、説明、章立て候補（実測タイムスタンプなしなら時刻を捏造しない）、タグ。サムネイルは16:9で人物あり・なしの2案。LinkedInは企業の担当者が必要とする政策・産業影響に重点。公開範囲を必ず確認する。'},
  report:{label:'文書・業務資料',options:['A4経営要約','政策変更点一覧','Q&A','週次政策ダイジェスト','業種別政策レポート','英語ブリーフ'],rule:'提供資料をもとに、経営判断または実務に必要な結論、根拠、未確定事項、次の確認事項を整理する。新旧比較資料がなければ変更を断定せず、事実と分析を分ける。'}
 };
+
+/* サムネイル専用：原文は固定、選択結果のみをコピー用プロンプトへ合成 */
+const V2_THUMB_SCENARIOS=Object.freeze({
+ meeting:{name:'政府会議・政策速報',a:'会議の結論を示す短い見出し。人物を使う場合は進行役・説明者のイメージを画面の片側に置き、実際の会議出席者・発言と誤認させない。資料・議場・政策テーマを背景で表す。',b:'人物なし。実際に確認できる決定事項・主要論点・次の予定のうち最も重要な一つを、大きな文字と資料・制度の象徴で見せる。未決定を決定と表現しない。'},
+ budget:{name:'予算・税制・補助金（重要数値）',a:'予算額、税制変更、対象制度などの核心を短い問いにし、関係人物が主題の場合のみ片側に配置。政策の実物イメージと正確な重要数値を主役にする。',b:'人物なし。実資料にある金額・年度・単位を大きく表示。必要なら比較を二要素の図形で表現し、予算要求・予算案・成立予算・実績を区別する。'},
+ statistics:{name:'統計・調査・経済データ（比較・変化）',a:'数字の変化が暮らしや事業に何を意味するかを短い問いで示す。人物を使うならテーマに関係する人を象徴的に置き、背景は産業・生活・調査対象。',b:'人物なし。資料に基づく重要な指標と比較条件（年度・単位・母数など）を明快に示す。架空の折れ線や増減を描かない。'},
+ regulation:{name:'法制度・規制改正（新旧対照）',a:'企業・実務担当者が「何が変わるか」を知りたくなる短い見出し。制度の対象となる業務・現場を描き、人物は必要時のみ。',b:'人物なし。旧制度と新制度を左右対比させ、制度名・変更点を短く表示。施行日・対象・経過措置は確認できるものだけ用いる。検討案と成立済みを混同しない。'},
+ timeline:{name:'政策の進捗・ロードマップ（時系列）',a:'今後の政策展開への関心を喚起する問い。現在地点や次の段階を一つの象徴的場面で表現する。',b:'人物なし。資料に記載された時点だけを使う簡潔なタイムライン。主要な節目を一つ強調し、確定日程と予定を明確に区別する。'},
+ mechanism:{name:'政策全体像・制度の仕組み（図解）',a:'制度が社会・企業にどう関わるかを一目で伝える。解説者を使う場合は片側に小さく置き、見出しと制度の焦点を優先する。',b:'人物なし。制度の中心概念・実施主体・対象の関係を簡潔な図形・アイコンで表現する。図表を詰め込まず、一つのメッセージを強調。'},
+ industry:{name:'産業戦略・技術・企業への影響',a:'半導体、AI、エネルギー等、実際のテーマに即した産業現場・技術を主役にし、経営・業務に関わる問いを添える。人物は関連する場合のみ使用。',b:'人物なし。産業構造、サプライチェーン、主要技術、企業への影響のうち資料で裏付けられる一つを図解・実写イメージ等で示す。架空の企業名やロゴは使わない。'},
+ field:{name:'現場・社会課題（医療・農業・インフラ等）',a:'テーマに即した生活・産業の現場を報道写真風に描き、制度や社会課題との関係を短い問いで示す。人物は関係のある職業・生活場面に限る。実際の取材写真でない場合は記録画像と誤認させない。',b:'人物なし。施設、医療機器、農地、インフラ等の実際のテーマを象徴する物・環境と、資料の主要論点を組み合わせる。'},
+ politics:{name:'政治・国内情勢（政策評価・時事問題）',a:'記事で論じる人物が中心なら提供された参考画像又は適切な肖像を用い、人物と論点が対立・対応する構図。短い疑問形又は論旨を見出しにする。事実と論評を混同しない。',b:'人物なし。国会・官公庁・政策文書・象徴的な背景で論点を表現し、重要な事実又は評価軸を短い文字で見せる。存在しない会合や発言を演出しない。'},
+ diplomacy:{name:'外交・安全保障・国際情勢',a:'当事者や日本の位置付けを中心に、関係者が主題の場合のみ肖像を使う。地図や象徴的な国際情勢のイメージと短い問いで、熟慮を促す構図。',b:'人物なし。正確な地理情報、政策文書、物流・産業・国際秩序等を象徴する構図。一つの論点を強調し、実在しない会談や誤った国旗・地図を描かない。'},
+ column:{name:'コラム・論評（問題提起・結論）',a:'記事の核心を6〜12文字程度の問い、又は短い主張として見せる。人物がテーマに不可欠なら表情・視線を活かす。そうでなければ人物の代わりに象徴的な場面を用いる。',b:'人物なし。記事の中心となる概念を象徴する物・社会構造・対比を用いた編集誌風。数字が主題なら実資料の数値に絞る。Aとは異なる訴求点・構図にする。'},
+ service:{name:'政策リサーチ・サービス紹介',a:'企業の経営企画・政策渉外・実務担当者が情報を活用する場面。政策リサーチの具体的な利用価値を短く提示する。実際の顧客・企業と誤認させない。',b:'人物なし。政策情報、分析資料、動画・音声、データのつながりをシンプルなビジネス図解で表現。提供資料にない機能・導入数・実績・ロゴは作らない。'}
+});
+const V2_THUMB_MEDIA=Object.freeze({
+ youtube:{name:'YouTube',ratio:'16:9 横長（1280×720を目安）',style:'スマートフォンの縮小表示を重視。太い日本語ゴシック体でメイン見出しを大きくし、右下の再生時間表示と重なる場所には重要な文字を置かない。'},
+ note:{name:'note',ratio:'16:9 横長',style:'洗練された報道・雑誌の表紙風。余白・品位・視認性を重視し、見出しは短く、補足は必要最小限とする。'},
+ x:{name:'X',ratio:'1:1 正方形',style:'タイムラインで瞬時に理解できる強いコントラストと大きな主役。文字は必要最小限。縮小・トリミングに備えて四辺に余白を確保する。'},
+ linkedin:{name:'LinkedIn',ratio:'1:1 正方形',style:'企業の経営・実務担当者に向けた知的なビジネス誌風。過度に煽らず、政策・産業・数字の意味を短く明快に伝える。'}
+});
+function v2BuildThumbnailPrompt(input,settings=v2Settings){
+ const scene=V2_THUMB_SCENARIOS[input.scenario]||V2_THUMB_SCENARIOS.meeting;
+ const keys=input.media==='all'?Object.keys(V2_THUMB_MEDIA):[Object.hasOwn(V2_THUMB_MEDIA,input.media)?input.media:'youtube'];
+ const plans=['a','b'].includes(input.plans)?[input.plans]:['a','b'];
+ const s=v2ValidSettings(settings);
+ const lines=['提供された資料・記事・動画の内容を正確に確認し、一般社団法人日本みらい研のサムネイルを作成してください。','【シチュエーション】'+scene.name];
+ if((input.theme||'').trim())lines.push('【テーマ・内容】'+input.theme.trim());
+ if((input.title||'').trim())lines.push('【指定メイン見出し】「'+input.title.trim()+'」を正確に表示する。文字数が長い場合は意味を変えず短縮候補を説明するが、指定文を勝手に変更しない。');
+ else lines.push('【メイン見出し】資料の核心を捉えた'+(s.language==='英語'?'短い英語':'6〜12文字程度の短い日本語')+'見出しを各案に提案し、数字は重要な場合のみ大きく使う。');
+ if((input.subtitle||'').trim())lines.push('【指定サブタイトル】「'+input.subtitle.trim()+'」を視認性を保って配置。');
+ else lines.push('【サブタイトル】必要な場合だけ、ごく短い補足を追加する。');
+ lines.push('【媒体仕様】');
+ for(const k of keys){
+  const m=V2_THUMB_MEDIA[k],ratio=k==='linkedin'&&input.linkedinWide?'16:9 横長':m.ratio;
+  lines.push('・'+m.name+'：'+ratio+'。'+m.style);
+ }
+ lines.push('【デザイン案】');
+ if(plans.includes('a'))lines.push('A案｜人物・疑問・社会的関心型：'+scene.a+' 人物は内容に直接関係する場合のみ使用する。無関係なら無理に入れず、場面・象徴で代替する。');
+ if(plans.includes('b'))lines.push('B案｜人物なし・データ／専門性型：'+scene.b+' 人物、人物シルエット、顔写真は入れない。数値の根拠がない場合は象徴的な図解・物を用いる。');
+ if(plans.length===2)lines.push('A案とB案は色違いのみとせず、訴求点・焦点・構図・主役を明確に変える。');
+ lines.push('【共通品質ルール】','・メッセージは一つに絞り、背景と文字の強いコントラスト、太いゴシック体、十分な余白を確保。顔や重要な図表に文字を重ねず、スマートフォンでも判読できること。','・原文の人名・組織名・数値・単位・時点を照合し、出典のない情報・グラフ・架空の会議・発言を作らない。誇張・誤認を招く演出を避け、事実と論評を分ける。');
+ if(input.logo!=='none')lines.push('・右上の安全余白内に「一般社団法人日本みらい研」のテキストロゴを小さく明瞭に統一配置。文字崩れを確認し、必要なら生成後に正確な文字を重ねる。');
+ else lines.push('・組織名やロゴは画像に追加しない。');
+ if(s.audience!=='従来どおり')lines.push('・対象読者：'+s.audience+'。対象者が必要とする論点を優先する。');
+ if(s.language!=='従来どおり')lines.push('・見出しの提案言語は'+s.language+'。ただし指定見出し・正式名称・ロゴは正確に維持する。');
+ if(s.visibility==='政策リサーチ会員向け')lines.push('・会員向け制作。会員限定素材を一般公開へ転用しない。');
+ else lines.push('・一般公開する場合は公開可能な素材のみ使用し、会員限定資料や機密情報を含めない。');
+ if((input.extra||'').trim())lines.push('【追記】'+input.extra.trim());
+ lines.push('【納品】','・選択した媒体ごとに'+plans.length+'案、合計'+(keys.length*plans.length)+'枚の完成画像を個別に生成する。コラージュや一枚にまとめた案ではなく、各案を指定比率で別々の画像にする。','・各案のメイン見出し、サブタイトル（ある場合）、訴求の狙いを簡潔に説明し、2案の場合は媒体ごとに推奨案と理由を示す。','・最後に誤字、数字の誤り、文字欠け・重なり、余白、縮小時の視認性を目視確認し、必要なら修正して完成させる。');
+ return lines.join('\n');
+}
+function v2OpenThumbnail(){
+ const [b,f]=v2Dialog('サムネイル作成プロンプト');
+ const info=document.createElement('p');info.className='text-xs text-slate-600 bg-sky-50 border border-sky-100 rounded-lg p-3';info.textContent='テーマに合わせた画像生成指示を作成します。選択内容に応じてA案・B案を切り替えられます。原文や既存の保存データは変更しません。';b.append(info);
+ const scene=v2Labeled(b,'シチュエーション',v2Select(Object.fromEntries(Object.entries(V2_THUMB_SCENARIOS).map(([k,v])=>[k,v.name])),'meeting'));scene.id='v2-thumb-scene';
+ const media=v2Labeled(b,'投稿媒体',v2Select({...Object.fromEntries(Object.entries(V2_THUMB_MEDIA).map(([k,v])=>[k,v.name])),all:'4媒体一括（YouTube・note・X・LinkedIn）'},'youtube'));media.id='v2-thumb-media';
+ const plans=v2Labeled(b,'作成案',v2Select({both:'A案・B案（人物あり・なし／2案）',a:'A案（人物・問題提起型）',b:'B案（人物なし・データ型）'},'both'));plans.id='v2-thumb-plans';
+ const wide=v2Labeled(b,'LinkedInの比率（LinkedIn選択時のみ）',v2Select({square:'1:1 正方形',wide:'16:9 横長'},'square'));wide.id='v2-thumb-wide';
+ const theme=v2Labeled(b,'テーマ・会議名・動画内容（任意）',v2Input(''));theme.id='v2-thumb-theme';theme.placeholder='例：2027年度予算案の評価';
+ const title=v2Labeled(b,'指定メイン見出し（任意）',v2Input(''));title.id='v2-thumb-title';title.placeholder='空欄ならAIが資料に基づき提案';
+ const subtitle=v2Labeled(b,'指定サブタイトル（任意）',v2Input(''));subtitle.id='v2-thumb-subtitle';
+ const logo=v2Labeled(b,'ロゴ表記',v2Select({yes:'日本みらい研のテキストロゴ（右上）',none:'ロゴ表記なし'},'yes'));logo.id='v2-thumb-logo';
+ const extra=v2Labeled(b,'その他の指定（配色・参考画像・追記等、任意）',v2Area('',2));extra.id='v2-thumb-extra';
+ const output=v2Labeled(b,'コピー用プロンプト（直接編集可能）',v2Area('',15));output.id='v2-thumb-output';
+ const status=document.createElement('p');status.className='text-xs text-slate-500';b.append(status);
+ let edited=false;
+ const get=()=>({scenario:scene.value,media:media.value,plans:plans.value,linkedinWide:wide.value==='wide',theme:theme.value,title:title.value,subtitle:subtitle.value,logo:logo.value,extra:extra.value});
+ const regenerate=()=>{output.value=v2BuildThumbnailPrompt(get());edited=false;status.textContent='選択内容に連動しています。';wide.disabled=!['linkedin','all'].includes(media.value);};
+ output.oninput=()=>{edited=true;status.textContent='手動編集を保持中。選択内容を再反映する場合は「選択内容で再生成」を押してください。';}
+ const refresh=()=>{wide.disabled=!['linkedin','all'].includes(media.value);if(!edited)regenerate()};
+ for(const el of [scene,media,plans,wide,theme,title,subtitle,logo,extra]){el.oninput=refresh;el.onchange=refresh;}
+ regenerate();
+ f.append(v2Button('選択内容で再生成',()=>{if(!edited||confirm('手動編集した内容を選択条件で再生成しますか？'))regenerate()}),v2Button('コピー',()=>{if(!edited)regenerate();safeCopyToClipboard(output.value).then(()=>showToast('サムネイル用プロンプトをコピーしました')).catch(()=>showToast('コピーに失敗しました'))},true));
+}
+
 function v2OpenMaker(){
  const [b,f]=v2Dialog('媒体別 制作プロンプト');
  const media=v2Labeled(b,'制作物',v2Select(Object.fromEntries(Object.entries(V2_MAKERS).map(([k,v])=>[k,v.label])),'slide'));
