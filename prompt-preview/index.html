@@ -3732,6 +3732,7 @@ const V2_MAKERS={
 
 /* サムネイル専用：原文は固定、選択結果のみをコピー用プロンプトへ合成 */
 const V2_THUMB_SCENARIOS=Object.freeze({
+ auto:{name:'テーマに合わせて自動設定',a:'資料・動画・記事の核心から、人物・問いかけ・社会的関心のうち最も適切な訴求を選ぶ。人物は主題に直接関係する場合のみ使い、政策の意味や影響が伝わる構図にする。',b:'人物なし。テーマに応じて重要数値・比較・時系列・制度の仕組み・現場や政策の象徴から最も適切な視覚表現を選び、専門性と正確性を重視する。'},
  meeting:{name:'政府会議・政策速報',a:'会議の結論を示す短い見出し。人物を使う場合は進行役・説明者のイメージを画面の片側に置き、実際の会議出席者・発言と誤認させない。資料・議場・政策テーマを背景で表す。',b:'人物なし。実際に確認できる決定事項・主要論点・次の予定のうち最も重要な一つを、大きな文字と資料・制度の象徴で見せる。未決定を決定と表現しない。'},
  budget:{name:'予算・税制・補助金（重要数値）',a:'予算額、税制変更、対象制度などの核心を短い問いにし、関係人物が主題の場合のみ片側に配置。政策の実物イメージと正確な重要数値を主役にする。',b:'人物なし。実資料にある金額・年度・単位を大きく表示。必要なら比較を二要素の図形で表現し、予算要求・予算案・成立予算・実績を区別する。'},
  statistics:{name:'統計・調査・経済データ（比較・変化）',a:'数字の変化が暮らしや事業に何を意味するかを短い問いで示す。人物を使うならテーマに関係する人を象徴的に置き、背景は産業・生活・調査対象。',b:'人物なし。資料に基づく重要な指標と比較条件（年度・単位・母数など）を明快に示す。架空の折れ線や増減を描かない。'},
@@ -3765,11 +3766,12 @@ const V2_THUMB_PALETTES=Object.freeze({
  white:{name:'ホワイト・ライトグレー（清潔・客観）',base:'#F7F9FC',accent:'#1D4ED8',ink:'#202124',hint:'統計・制度・政策資料。余白と明瞭な図表で情報の整理を優先。'}
 });
 function v2BuildThumbnailPrompt(input,settings=v2Settings){
- const scene=V2_THUMB_SCENARIOS[input.scenario]||V2_THUMB_SCENARIOS.meeting;
- const keys=input.media==='all'?Object.keys(V2_THUMB_MEDIA):[Object.hasOwn(V2_THUMB_MEDIA,input.media)?input.media:'youtube'];
+ const scene=Object.hasOwn(V2_THUMB_SCENARIOS,input.scenario)?V2_THUMB_SCENARIOS[input.scenario]:V2_THUMB_SCENARIOS.auto;
+ const keys=input.media==='all'||!Object.hasOwn(V2_THUMB_MEDIA,input.media)?Object.keys(V2_THUMB_MEDIA):[input.media];
  const plans=['a','b'].includes(input.plans)?[input.plans]:['a','b'];
  const s=v2ValidSettings(settings);
  const lines=['提供された資料・記事・動画の内容を正確に確認し、一般社団法人日本みらい研のサムネイルを作成してください。','【シチュエーション】'+scene.name];
+ if(scene===V2_THUMB_SCENARIOS.auto)lines.push('資料・記事・動画の内容とテーマを確認し、次の用途から最も適切なシチュエーションを自動選定する：'+Object.entries(V2_THUMB_SCENARIOS).filter(([k])=>k!=='auto').map(([,v])=>v.name).join('／')+'。選んだ用途に合う訴求点と構図を各案に反映し、選定した理由を短く示す。');
  if((input.theme||'').trim())lines.push('【テーマ・内容】'+input.theme.trim());
  if((input.title||'').trim())lines.push('【指定メイン見出し】「'+input.title.trim()+'」を正確に表示する。文字数が長い場合は意味を変えず短縮候補を説明するが、指定文を勝手に変更しない。');
  else lines.push('【メイン見出し】資料の核心を捉えた'+(s.language==='英語'?'短い英語':'6〜12文字程度の短い日本語')+'見出しを各案に提案し、数字は重要な場合のみ大きく使う。');
@@ -3777,7 +3779,7 @@ function v2BuildThumbnailPrompt(input,settings=v2Settings){
  else lines.push('【サブタイトル】必要な場合だけ、ごく短い補足を追加する。');
  lines.push('【媒体仕様】');
  for(const k of keys){
-  const m=V2_THUMB_MEDIA[k],ratio=k==='linkedin'&&input.linkedinWide?'16:9 横長':m.ratio;
+  const m=V2_THUMB_MEDIA[k],ratio=k==='linkedin'&&input.linkedinWide!==false?'16:9 横長':m.ratio;
   lines.push('・'+m.name+'：'+ratio+'。'+m.style);
  }
  const palette=Object.hasOwn(V2_THUMB_PALETTES,input.palette)?V2_THUMB_PALETTES[input.palette]:null;
@@ -3787,7 +3789,7 @@ function v2BuildThumbnailPrompt(input,settings=v2Settings){
  if(plans.includes('b'))lines.push('B案｜人物なし・データ／専門性型：'+scene.b+' 人物、人物シルエット、顔写真は入れない。数値の根拠がない場合は象徴的な図解・物を用いる。');
  if(plans.length===2)lines.push('A案とB案は色違いのみとせず、訴求点・焦点・構図・主役を明確に変える。');
  lines.push('【共通品質ルール】','・メッセージは一つに絞り、背景と文字の強いコントラスト、太いゴシック体、十分な余白を確保。顔や重要な図表に文字を重ねず、スマートフォンでも判読できること。','・原文の人名・組織名・数値・単位・時点を照合し、出典のない情報・グラフ・架空の会議・発言を作らない。誇張・誤認を招く演出を避け、事実と論評を分ける。');
- if(input.logo!=='none')lines.push('・右上の安全余白内に「一般社団法人日本みらい研」のテキストロゴを小さく明瞭に統一配置。文字崩れを確認し、必要なら生成後に正確な文字を重ねる。');
+ if(input.logo==='yes')lines.push('・右上の安全余白内に「一般社団法人日本みらい研」のテキストロゴを小さく明瞭に統一配置。文字崩れを確認し、必要なら生成後に正確な文字を重ねる。');
  else lines.push('・組織名やロゴは画像に追加しない。');
  if(s.audience!=='従来どおり')lines.push('・対象読者：'+s.audience+'。対象者が必要とする論点を優先する。');
  if(s.language!=='従来どおり')lines.push('・見出しの提案言語は'+s.language+'。ただし指定見出し・正式名称・ロゴは正確に維持する。');
@@ -3800,17 +3802,17 @@ function v2BuildThumbnailPrompt(input,settings=v2Settings){
 function v2OpenThumbnail(){
  const [b,f]=v2Dialog('サムネイル作成プロンプト');
  const info=document.createElement('p');info.className='text-xs text-slate-600 bg-sky-50 border border-sky-100 rounded-lg p-3';info.textContent='テーマに合わせた画像生成指示を作成します。選択内容に応じてA案・B案を切り替えられます。原文や既存の保存データは変更しません。';b.append(info);
- const scene=v2Labeled(b,'シチュエーション',v2Select(Object.fromEntries(Object.entries(V2_THUMB_SCENARIOS).map(([k,v])=>[k,v.name])),'meeting'));scene.id='v2-thumb-scene';
- const media=v2Labeled(b,'投稿媒体',v2Select({...Object.fromEntries(Object.entries(V2_THUMB_MEDIA).map(([k,v])=>[k,v.name])),all:'4媒体一括（YouTube・note・X・LinkedIn）'},'youtube'));media.id='v2-thumb-media';
+ const scene=v2Labeled(b,'シチュエーション',v2Select(Object.fromEntries(Object.entries(V2_THUMB_SCENARIOS).map(([k,v])=>[k,k==='auto'?v.name+'（デフォルト）':v.name])),'auto'));scene.id='v2-thumb-scene';
+ const media=v2Labeled(b,'投稿媒体',v2Select({all:'4媒体一括（YouTube・note・X・LinkedIn）［デフォルト］',...Object.fromEntries(Object.entries(V2_THUMB_MEDIA).map(([k,v])=>[k,v.name]))},'all'));media.id='v2-thumb-media';
  const plans=v2Labeled(b,'作成案',v2Select({both:'A案・B案（人物あり・なし／2案）',a:'A案（人物・問題提起型）',b:'B案（人物なし・データ型）'},'both'));plans.id='v2-thumb-plans';
- const wide=v2Labeled(b,'LinkedInの比率（LinkedIn選択時のみ）',v2Select({square:'1:1 正方形',wide:'16:9 横長'},'square'));wide.id='v2-thumb-wide';
- const palette=v2Labeled(b,'色調・基調カラー',v2Select({auto:'自動（従来どおり・テーマと媒体に合わせる）',...Object.fromEntries(Object.entries(V2_THUMB_PALETTES).map(([k,v])=>[k,v.name]))},'auto'));palette.id='v2-thumb-palette';
+ const wide=v2Labeled(b,'LinkedInの比率（LinkedIn・4媒体一括選択時）',v2Select({wide:'16:9 横長［デフォルト］',square:'1:1 正方形'},'wide'));wide.id='v2-thumb-wide';
+ const palette=v2Labeled(b,'色調・基調カラー',v2Select({auto:'テーマに合わせて自動設定（デフォルト）',...Object.fromEntries(Object.entries(V2_THUMB_PALETTES).map(([k,v])=>[k,v.name]))},'auto'));palette.id='v2-thumb-palette';
  const swatches=document.createElement('div');swatches.id='v2-thumb-swatches';swatches.className='flex flex-wrap items-center gap-2 p-2 border border-slate-200 bg-slate-50 rounded-lg text-xs text-slate-600';b.append(swatches);
  const renderSwatches=()=>{swatches.replaceChildren();const p=Object.hasOwn(V2_THUMB_PALETTES,palette.value)?V2_THUMB_PALETTES[palette.value]:null;if(!p){swatches.textContent='色調は資料・テーマ・媒体に合わせてAIが自動選定します。';return;}for(const [label,hex] of [['基調色',p.base],['強調色',p.accent],['文字色',p.ink]]){const chip=document.createElement('span');chip.className='inline-flex items-center gap-1.5 whitespace-nowrap';const block=document.createElement('span');block.className='inline-block h-5 w-5 rounded border border-slate-300';block.style.backgroundColor=hex;block.setAttribute('aria-hidden','true');chip.append(block,document.createTextNode(label+' '+hex));swatches.append(chip)}};
  const theme=v2Labeled(b,'テーマ・会議名・動画内容（任意）',v2Input(''));theme.id='v2-thumb-theme';theme.placeholder='例：2027年度予算案の評価';
  const title=v2Labeled(b,'指定メイン見出し（任意）',v2Input(''));title.id='v2-thumb-title';title.placeholder='空欄ならAIが資料に基づき提案';
  const subtitle=v2Labeled(b,'指定サブタイトル（任意）',v2Input(''));subtitle.id='v2-thumb-subtitle';
- const logo=v2Labeled(b,'ロゴ表記',v2Select({yes:'日本みらい研のテキストロゴ（右上）',none:'ロゴ表記なし'},'yes'));logo.id='v2-thumb-logo';
+ const logo=v2Labeled(b,'ロゴ表記',v2Select({none:'ロゴ表記なし（デフォルト）',yes:'一般社団法人日本みらい研のテキストロゴ（右上）'},'none'));logo.id='v2-thumb-logo';
  const extra=v2Labeled(b,'その他の指定（配色・参考画像・追記等、任意）',v2Area('',2));extra.id='v2-thumb-extra';
  const output=v2Labeled(b,'コピー用プロンプト（直接編集可能）',v2Area('',15));output.id='v2-thumb-output';
  const status=document.createElement('p');status.className='text-xs text-slate-500';b.append(status);
