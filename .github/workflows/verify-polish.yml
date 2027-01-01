@@ -1,0 +1,137 @@
+name: Verify policy-information redesign (non-production)
+on:
+  push:
+    branches:
+      - verify-polish-policy-20270101
+permissions:
+  contents: read
+jobs:
+  browser-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install test browser
+        run: |
+          mkdir -p /tmp/rifj-browser
+          npm install --prefix /tmp/rifj-browser --no-save --no-package-lock playwright@1.55.0
+          /tmp/rifj-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Run browser checks without submissions
+        shell: bash
+        run: |
+          mkdir -p /tmp/rifj-preview-artifacts
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/rifj-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:8765/ >/dev/null; then break; fi
+            sleep 1
+          done
+          cat > verify-preview.cjs <<'EOF'
+          const { chromium } = require('/tmp/rifj-browser/node_modules/playwright');
+          const assert = require('node:assert/strict');
+          const out = '/tmp/rifj-preview-artifacts';
+          const origin = 'http://127.0.0.1:8765';
+          async function noWrites(context) {
+            await context.route('**/*', async route => {
+              const url = new URL(route.request().url());
+              if (route.request().method() !== 'GET' || /(^|\.)(ipify\.org|firebaseapp\.com|firebaseio\.com)$/.test(url.hostname) || ['firestore.googleapis.com','identitytoolkit.googleapis.com','securetoken.googleapis.com','script.google.com','script.googleusercontent.com'].includes(url.hostname)) {
+                return route.abort();
+              }
+              return route.continue();
+            });
+          }
+          async function layout(page, width, label) {
+            const bounds = await page.evaluate(() => ({viewport:document.documentElement.clientWidth, scroll:document.documentElement.scrollWidth, heading:document.querySelector('h1')?.getBoundingClientRect().width}));
+            assert.ok(bounds.scroll <= bounds.viewport+1, label+' horizontal overflow: '+JSON.stringify(bounds));
+            assert.ok(bounds.heading>0, label+' heading hidden');
+            console.log(label+' '+width+'px '+JSON.stringify(bounds));
+          }
+          (async () => {
+            const browser = await chromium.launch({headless:true});
+            try {
+              for (const [width,height] of [[1440,900],[1024,768],[768,1024],[390,844],[320,740]]) {
+                const context=await browser.newContext({viewport:{width,height}});
+                await noWrites(context);
+                const page=await context.newPage();
+                await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+                await page.locator('.brand img').evaluate(img=>img.decode());
+                const ogRes=await page.request.get(origin+'/og-policy-information.png'); assert.ok(ogRes.ok());
+                assert.equal(await page.locator('h1').count(),1);
+                await layout(page,width,'ROOT');
+                assert.ok(await page.locator('a[href="/pr/"]').count()>=3);
+                assert.ok(await page.locator('#ai').isVisible());
+                assert.equal(await page.locator('.source-examples a').count(),3);
+                assert.ok(await page.getByText('利用中の大手企業',{exact:true}).isVisible());
+                await page.screenshot({path:out+'/root-'+width+'.png',fullPage:true,animations:'disabled'});
+                await page.locator('.navigation a[href="#solution"]').click();
+                assert.equal(new URL(page.url()).hash,'#solution');
+                assert.ok(await page.locator('#solution').isVisible());
+                await context.close();
+              }
+              for (const [width,height] of [[1440,900],[390,844],[320,740]]) {
+                const context=await browser.newContext({viewport:{width,height}});
+                await noWrites(context);
+                const page=await context.newPage();
+                await page.goto(origin+'/pr/',{waitUntil:'domcontentloaded',timeout:60000});
+                await layout(page,width,'PR');
+                assert.ok((await page.request.get(origin+'/pr/og-policy-research.png')).ok());
+                await page.locator('#track-record').scrollIntoViewIfNeeded();
+                assert.ok((await page.locator('#track-record').innerText()).includes('現在利用中の大手企業'));
+                assert.ok((await page.locator('#track-record').innerText()).includes('中堅・中小企業'));
+                await page.locator('#track-record').screenshot({path:out+'/pr-record-'+width+'.png',animations:'disabled'});
+                await page.locator('#insights h2').scrollIntoViewIfNeeded();
+                assert.ok((await page.locator('#insights').innerText()).includes('コミック形式'));
+                await page.locator('#insights').screenshot({path:out+'/pr-insights-'+width+'.png',animations:'disabled'});
+                const faq=page.locator('#faq details').first();
+                await faq.locator('summary').click();
+                assert.ok(await faq.locator('.details-body').isVisible());
+                await faq.locator('summary').click();
+                const data=page.locator('#data details').first();
+                await data.locator('summary').click();
+                assert.ok(await data.locator('table').isVisible());
+                await data.locator('summary').click();
+                await page.evaluate(()=>window.scrollTo(0,0));
+                await page.screenshot({path:out+'/pr-top-'+width+'.png',animations:'disabled'});
+                const video=page.locator('#video');
+                await video.locator('h3').first().scrollIntoViewIfNeeded();
+                await page.waitForFunction(()=>getComputedStyle(document.querySelector('#video')).opacity>0.9,{},{timeout:20000});
+                const ids=await video.locator('iframe').evaluateAll(frames=>frames.map(f=>f.getAttribute('src')));
+                assert.deepEqual(ids,['https://www.youtube.com/embed/mf_nnwjpgLc','https://www.youtube.com/embed/Myp3Rg0Jkio']);
+                await video.screenshot({path:out+'/pr-videos-'+width+'.png',animations:'disabled',timeout:30000});
+                const economic=page.locator('#economic-impact');
+                await economic.locator('summary').click();
+                await economic.locator('.fade-up').first().scrollIntoViewIfNeeded();
+                await page.waitForFunction(()=>getComputedStyle(document.querySelector('#economic-impact .fade-up')).opacity>0.9,{},{timeout:20000});
+                await economic.screenshot({path:out+'/pr-model-'+width+'.png',animations:'disabled',timeout:30000});
+                assert.ok(await page.locator('#contactForm').count());
+                await page.locator('button.open-contact-modal').first().click();
+                await page.locator('#contact-modal').waitFor({state:'visible'});
+                await page.screenshot({path:out+'/pr-contact-'+width+'.png',animations:'disabled'});
+                await page.locator('#close-modal-btn').click();
+                await page.locator('#contact-modal').waitFor({state:'hidden'});
+                await page.locator('#contact button.open-contact-modal').click();
+                await page.locator('#contact-modal').waitFor({state:'visible'});
+                await page.locator('#close-modal-btn').click();
+                await page.locator('#contact-modal').waitFor({state:'hidden'});
+                const trial=page.locator('a[onclick*="openTrialForm"]:visible').first();
+                await trial.click();
+                await page.locator('#react-form-root > div').first().waitFor({state:'visible',timeout:30000});
+                console.log('PR '+width+'px videos, economics, contact and trial modal opens; Firebase anonymous auth intentionally blocked (no submission)');
+                await context.close();
+              }
+            } finally { await browser.close(); }
+          })().catch(error=>{console.error(error);process.exitCode=1;});
+          EOF
+          node verify-preview.cjs
+      - name: Save review screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rifj-review-screenshots
+          path: /tmp/rifj-preview-artifacts/
+          retention-days: 7
+          if-no-files-found: warn
