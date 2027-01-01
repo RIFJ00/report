@@ -7,17 +7,18 @@ permissions:
   contents: read
 jobs:
   browser-check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
       - name: Install test browser
         run: |
-          npm install --no-save --no-package-lock playwright@1.55.0
-          npx playwright install --with-deps chromium
+          mkdir -p /tmp/rifj-browser
+          npm install --prefix /tmp/rifj-browser --no-save --no-package-lock playwright@1.55.0
+          /tmp/rifj-browser/node_modules/.bin/playwright install --with-deps chromium
       - name: Run browser checks without submissions
         shell: bash
         run: |
@@ -30,7 +31,7 @@ jobs:
             sleep 1
           done
           cat > verify-preview.cjs <<'EOF'
-          const { chromium } = require('playwright');
+          const { chromium } = require('/tmp/rifj-browser/node_modules/playwright');
           const assert = require('node:assert/strict');
           const out = '/tmp/rifj-preview-artifacts';
           const origin = 'http://127.0.0.1:8765';
